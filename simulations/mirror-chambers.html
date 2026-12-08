@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<title>Platonic mirror chambers</title>
+
+<link rel="stylesheet" href="mirror-chambers/style.css"></head>
+<body>
+<main><a href="../simulations.html" style="display:inline-block;margin-bottom:12px;color:#53677e">← Simulations</a>
+<header>
+<h1>Platonic mirror chambers</h1><p>An interactive three-dimensional optical billiard</p></header>
+<canvas id="scene" width="1120" height="800" aria-label="Rotatable three-dimensional semi-transparent mirror chamber with reflected glowing laser"></canvas>
+<div class="panel">
+<div class="entry">
+<div class="grid">
+<label><span id="ULabel">Horizontal position x</span><output id="UO">0%</output><input id="U" type="range" min="-95" max="95" value="0"></label>
+<label><span id="VLabel">Vertical position z</span><output id="VO">0%</output><input id="V" type="range" min="-95" max="95" value="0"></label>
+<label>Angle in xy-plane <output id="AO">34°</output><input id="A" type="range" min="-85" max="85" step="0.1" value="34"></label>
+<label>Angle in yz-plane <output id="BO">20°</output><input id="B" type="range" min="-85" max="85" step="0.1" value="20"></label></div>
+<div class="faceMap"><svg id="Map" viewBox="0 0 150 150" role="img" aria-label="Click to move the entry point"><rect x="1" y="1" width="148" height="148" rx="9" fill="#17212c"/><path id="Outline" d="M18 18 H132 V132 H18 Z" fill="#33475b" stroke="#9ab2c7" stroke-width="2"/><path d="M12 75 H138 M75 12 V138" stroke="#8fa6ba" stroke-opacity=".6" stroke-dasharray="4 5"/><circle id="Dot" cx="75" cy="75" r="6" fill="#72deff" stroke="white" stroke-width="2"/></svg>
+<div class="note" style="text-align:center">Entry position</div>
+</div>
+</div>
+<div class="row"><button id="Center">Center source</button><button id="Straight">Reset angles</button><button id="Random">Random ray</button></div>
+</div>
+<div class="panel">
+<label>Number of reflections N <output id="CountO">4</output><input id="Count" type="range" min="1" max="300" value="4"></label>
+<div class="row"><button data-n="4">4</button><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button><button data-n="100">100</button><button data-n="300">300</button></div>
+</div>
+<div class="row"><button class="active" data-view="out" aria-pressed="true">Outside view</button><button data-view="in" aria-pressed="false">Center camera</button><button id="Fire">Fire laser</button><button id="Pause">Replay</button><button id="All">Show full path</button></div>
+<div class="grid">
+<label>Mirror chamber<select id="Shape"><option value="cube">Cube · 6 faces</option><option value="tetra">Tetrahedron · 4 faces</option><option value="octa">Octahedron · 8 faces</option><option value="dodeca">Dodecahedron · 12 faces</option><option value="icosa">Icosahedron · 20 faces</option><option value="sphere">Sphere</option></select></label>
+<label>Laser color<select id="Color"><option value="65,205,255">Ice blue</option><option value="65,255,115">Emerald green</option><option value="255,45,70">Crimson red</option><option value="185,85,255">Violet</option><option value="255,185,45">Gold</option><option value="225,240,255">White</option></select></label></div>
+<h2 class="heading">Chamber and camera</h2>
+<div class="grid" id="settings"></div>
+<div class="row">
+<div class="stat"><span class="note">Reflections</span><strong id="Hits">4 / 4</strong></div>
+<div class="stat"><span class="note">Faces visited</span><strong id="Faces">—</strong></div>
+<div class="stat"><span class="note">Path length</span><strong id="Dist">—</strong></div>
+<div class="stat"><span class="note">Intensity</span><strong id="Power">100%</strong></div>
+</div>
+<div id="status" class="note" aria-live="polite"></div>
+<footer class="note">All chambers have circumradius R = 1. The starting face is parallel to the xz-plane and +y points inward. On the sphere, the angles use a local frame. Drag the view to rotate the camera. The external beam enters through an ideal aperture. Reflections obey the specular reflection law; diffuse lighting, glow and transparent walls are illustrative, not a full optical mirror-image rendering.</footer>
+
+</main>
+
+<script src="mirror-chambers/state.js"></script>
+<script src="mirror-chambers/geometry.js"></script>
+<script src="mirror-chambers/trajectory.js"></script>
+<script src="mirror-chambers/rendering.js"></script>
+<script src="mirror-chambers/main.js"></script>
+</body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magnetic sphere · Polyhedral geometry laboratory</title>
+<link rel="stylesheet" href="css/style.css">
+<script defer src="js/math.js"></script>
+<script defer src="js/polyhedra.js"></script>
+<script defer src="js/geometry.js"></script>
+<script defer src="js/physics.js"></script>
+<script defer src="js/rendering.js"></script>
+<script defer src="js/main.js"></script>
+</head>
+<body>
+<main>
+<a style="color:#555" href="../../simulations.html">&#8592; Simulations</a>
+<h1>Magnetic sphere</h1>
+<p class="subtitle">Polyhedral geometry laboratory</p>
+<div class="scene">
+<canvas id="canvas" width="760" height="550" tabindex="0" aria-label="Interactive sphere. Drag magnets or rotate the surface. Arrow keys rotate; N selects a magnet; Shift and arrow keys move it."></canvas>
+<div id="sceneLabel" class="scene-label">WATER · CUBOCTAHEDRON</div><div id="status" class="status">Preset · paused</div>
+<div class="hint">Drag magnets to move them · Drag the surface to rotate</div>
+</div>
+<div class="actions"><button id="play" class="primary">Release magnets</button><button id="restore">Restore solid</button><button id="stop">Stop motion</button><button id="random">Randomize</button></div>
+<section class="panel sliders" aria-label="Simulation parameters">
+<label><span>Sphere transparency <output id="transVal">35%</output></span><input id="trans" type="range" min="0" max="100" step="1" value="35"><span class="ends"><span>Opaque</span><span>Fully transparent</span></span></label>
+<label><span>Number of magnets <output id="countVal">12</output></span><input id="count" type="range" min="1" max="60" step="1" value="12"></label>
+<label><span>Graph visibility <output id="alphaVal">60%</output></span><input id="alpha" type="range" min="10" max="100" step="5" value="60"></label>
+<label><span>Magnetic repulsion <output id="powerVal">1.0×</output></span><input id="power" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<label><span><span id="dragTitle">Water drag</span><output id="dragVal">1.0×</output></span><input id="drag" type="range" min="0.3" max="4" step="0.1" value="1"></label>
+<label id="zeroLabel" class="check" hidden><input id="zero" type="checkbox"> Ideal frictionless ice</label>
+</section>
+<div class="modes"><button id="water" aria-pressed="true"><strong>Water</strong><small>Viscous damping</small></button><button id="ice" aria-pressed="false"><strong>Ice</strong><small>Inertia · low friction</small></button></div>
+<section class="panel config"><label for="preset">Polyhedral configuration</label><select id="preset"></select><div id="description" class="muted"></div>
+<div class="checks"><label class="check"><input id="vor" type="checkbox" checked><i class="red"></i> Voronoi</label><label class="check"><input id="del" type="checkbox" checked><i class="blue"></i> Delaunay</label><label class="check"><input id="vertices" type="checkbox"> Voronoi vertices</label><label class="check"><input id="waves" type="checkbox" checked> Animated water</label><label class="check"><input id="spin" type="checkbox"> Auto-rotate</label></div>
+</section>
+<section class="stats" aria-label="Geometric measurements"><div><small>Magnets</small><strong id="n">12</strong></div><div><small>Dual edge pairs</small><strong id="edges">24</strong></div><div><small>Voronoi vertices</small><strong id="v">14</strong></div><div><small>Min. angle</small><strong id="angle">60°</strong></div></section>
+<section class="panel physical" aria-label="Physical measurements"><div>Potential energy<strong id="energy">—</strong></div><div>Kinetic energy<strong id="kinetic">—</strong></div><div>Root mean square speed<strong id="speed">0.000 R/s</strong></div><div>Max. tangential force<strong id="force">—</strong></div></section>
+<noscript>This simulation requires JavaScript. Please enable JavaScript in your browser.</noscript>
+</main>
+</body>
+</html>

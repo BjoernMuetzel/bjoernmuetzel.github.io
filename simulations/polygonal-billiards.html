@@ -1,0 +1,29 @@
+<!doctype html><html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laser billiards</title>
+<link rel="stylesheet" href="polygonal-billiards/style.css"></head>
+<body>
+<main><a style="color:#555" href="../simulations.html">&#8592; Simulations</a>
+<h1>Laser billiards</h1>
+<canvas id="view" width="1000" height="650" aria-label="Laser reflecting inside a regular polygon or circle"></canvas>
+<div class="controls">
+<div class="row">
+<label for="pos">Laser position</label><input id="pos" type="range" min="0" max="1" step="0.0001" value="0"><output id="pv"></output></div>
+<div class="row">
+<label for="angle">Laser angle</label><input id="angle" type="range" min="-89.5" max="89.5" step="0.1" value="23"><output id="av"></output></div>
+<div class="row">
+<label for="count">Trajectories</label><input id="count" type="range" min="1" max="500" step="1" value="4"><output id="cv"></output></div>
+<div class="row">
+<label for="thickness">Line thickness</label><input id="thickness" type="range" min="0.25" max="6" step="0.25" value="1.5"><output id="tv" for="thickness"></output></div>
+<div class="buttons"><button id="play">Animate</button><button id="reset">Reset laser</button><button id="all">Show 100 rays</button><button id="export">Export PNG</button></div>
+<div class="row">
+<label for="shape">Mirror chamber</label><select id="shape"><option value="polygon">Regular n-gon</option><option value="circle">Circle</option></select><input id="n" type="number" min="3" max="100" value="5" aria-label="Number of sides"></div>
+<div id="status" role="status"></div><p class="hint">Drag the laser along the black boundary, or use the position slider. The angle is measured from the inward normal. A collision with a vertex stops the ray because reflection there is not uniquely defined. PNG export saves the visible trajectory without the laser source or entry marker.</p></div>
+</main>
+
+<script src="polygonal-billiards/geometry.js"></script>
+<script src="polygonal-billiards/rendering.js"></script>
+<script src="polygonal-billiards/main.js"></script>
+</body>
+</html>

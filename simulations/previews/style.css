@@ -1,0 +1,32 @@
+/* Preview cards on the Simulations landing page. */
+
+.sim-preview {
+  display: block;
+  width: min(580px,100%);
+  margin: 18px auto 28px;
+  text-align: center;
+}
+
+.sim-preview img {
+  width: 100%;
+  height: auto;
+  border: 1px solid #c8c1b1;
+  transition: box-shadow .2s;
+}
+
+#main .sim-preview img {
+  margin: 0 auto 7px;
+}
+
+.sim-preview:hover img,.sim-preview:focus img {
+  box-shadow: 0 3px 12px #999;
+}
+
+.sim-preview span {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.sim-section {
+  margin-bottom: 32px;
+}
