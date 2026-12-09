@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waves on a sphere · Spherical water wave lab</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><a class="back-link" href="../../simulations.html">&#8592; Simulations</a><h1>Waves on a sphere</h1><p class="subtitle">Spherical water wave lab</p></header>
+<section class="visual" aria-label="Simulation">
+<div class="topbar"><label>Display <select id="mode"><option value="water">Water surface</option><option value="map">Interference map</option><option value="rings">Circular wavefronts</option></select></label><span id="stats" role="status">Initializing renderer…</span></div>
+<div class="stage" id="stage"><canvas id="gpu" aria-hidden="true"></canvas><canvas id="cpu" hidden aria-hidden="true"></canvas><canvas id="drops" aria-label="Water sphere. Click to move the selected drop; drag to rotate. Keyboard-accessible position and camera sliders are below."></canvas></div>
+<div class="caption"><span class="ball"></span><span id="config">4 drops · Regular tetrahedron</span></div>
+<div class="buttons center"><button class="primary" id="release">Release all</button><button id="pause">Pause</button><button id="clear">Clear waves</button><button id="reset">Reset</button></div>
+<p id="note" class="note center-text">Drag to rotate; click to position the selected drop.</p></section>
+<section class="panel" aria-label="Wave settings">
+<label class="range wide"><span>Number of drops <output id="count-v">4</output></span><input id="count" type="range" min="1" max="20" step="1" value="4"></label>
+<div class="grid">
+<label class="range"><span>Wave speed <output id="speed-v">0.45 m/s</output></span><input id="speed" type="range" min="0.05" max="1.8" step="0.05" value="0.45"></label>
+<label class="range"><span>Wave damping <output id="damp-v">0.25</output></span><input id="damp" type="range" min="0" max="1.2" step="0.05" value="0.25"></label>
+<label class="range"><span>Drop interval <output id="period-v">3.5 s</output></span><input id="period" type="range" min="1" max="10" step="0.1" value="3.5"></label>
+<label class="range"><span>All drop heights <output id="allheight-v">1.0 m</output></span><input id="allheight" type="range" min="0.1" max="3" step="0.1" value="1"></label></div>
+<div class="buttons settings"><label>Release mode <select id="release-mode"><option value="all">All simultaneously</option><option value="single">Selected drop only</option></select></label><label class="check"><input id="auto" type="checkbox" checked> Repeat release</label></div>
+<div class="buttons"><button id="uniform">Restore symmetric positions</button><button id="equal">Set all heights to 1 m</button></div>
+</section>
+<section class="panel"><div class="topbar"><h2>Individual drop</h2><select id="source" aria-label="Select drop"></select></div><div class="grid">
+<label class="range"><span>Latitude <output id="lat-v"></output></span><input id="lat" type="range" min="-90" max="90" step="0.1"></label>
+<label class="range"><span>Longitude <output id="lon-v"></output></span><input id="lon" type="range" min="-180" max="180" step="0.1"></label>
+<label class="range"><span>Individual height <output id="height-v"></output></span><input id="height" type="range" min="0.1" max="3" step="0.1" value="1"></label></div></section>
+<details class="panel"><summary>Camera &amp; rendering performance</summary><div class="grid details-grid">
+<label class="range"><span>Horizontal rotation <output id="yaw-v"></output></span><input id="yaw" type="range" min="-180" max="180" step="1"></label>
+<label class="range"><span>Vertical rotation <output id="pitch-v"></output></span><input id="pitch" type="range" min="-89" max="89" step="1"></label>
+<label>Rendering quality <select id="quality"><option value="auto">Auto (adaptive)</option><option value="low">Low (320 px)</option><option value="medium">Medium (480 px)</option><option value="high">High (720 px)</option><option value="ultra">Ultra (960 px)</option></select></label><button id="camera">Reset camera</button></div><p class="note" id="performance">WebGL performs pixel shading on the graphics device. Auto quality adjusts image resolution, not wave physics.</p></details>
+<footer>Idealized circular wave packets · linear superposition · unit sphere · no external libraries</footer>
+</main><script type="module" src="src/app.js"></script></body></html>

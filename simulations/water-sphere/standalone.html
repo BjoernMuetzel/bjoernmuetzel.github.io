@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waves on a sphere · Spherical water wave lab</title><style>
+:root{color-scheme:light;--ink:#142b3c;--muted:#60717e;--line:#dce4e9;--accent:#174e79;font-family:system-ui,-apple-system,sans-serif;color:var(--ink);background:#fff}*{box-sizing:border-box}body{margin:0}main{max-width:820px;margin:0 auto;padding:24px 20px 36px}header{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}.back-link{color:#555;font-size:16px;line-height:1.45}h1{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:650;letter-spacing:-.035em;line-height:1.45;margin:0}.subtitle{margin:-10px 0 4px;color:var(--muted);font-size:16px;line-height:1.45}.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.topbar label,.settings label,details label{display:flex;align-items:center;gap:8px;font-size:13px}#stats{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}/* Match the magnetic-sphere scene's responsive 760:550 frame. */
+.stage{position:relative;aspect-ratio:760/550;width:100%;margin:0;background:radial-gradient(ellipse at 41% 32%,#f5f6f7 0%,#eceef0 45%,#d9dde0 100%);border:1px solid #d7dfe3;border-radius:14px;overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.stage canvas[hidden]{display:none}#drops{cursor:crosshair;touch-action:pan-y}.caption{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;margin:11px 0}.ball{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#888,#222 40%,#000 85%)}.buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.center{justify-content:center}.center-text{text-align:center}button,select{font:inherit;font-size:13px;min-height:38px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:8px 12px}button{cursor:pointer}button:hover{background:#f0f5f8}button.primary{color:white;background:var(--accent);border-color:var(--accent)}button.primary:hover{background:#123e60}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #3d8ac2;outline-offset:3px}.panel{border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}.range{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0}.range span{display:flex;justify-content:space-between;gap:5px}.range output{font-weight:650;font-variant-numeric:tabular-nums}.range input{width:100%;accent-color:var(--accent);margin:0;min-height:25px}.wide{margin-bottom:13px;font-weight:650}.settings{margin:13px 0}.check input{accent-color:var(--accent)}h2{font-size:14px;margin:0}summary{font-size:14px;cursor:pointer;font-weight:650}.details-grid{margin-top:14px}.note,footer{font-size:12px;line-height:1.5;color:var(--muted)}footer{margin-top:18px;text-align:center}@media(max-width:560px){main{padding:12px 10px 24px}}@media(max-width:460px){.grid{gap:10px}button,select{min-height:44px;font-size:14px}.topbar{gap:6px}.details-grid{grid-template-columns:1fr}.range span{font-size:12px}}
+
+</style></head>
+<body><main>
+<header><a class="back-link" href="../../simulations.html">&#8592; Simulations</a><h1>Waves on a sphere</h1><p class="subtitle">Spherical water wave lab</p></header>
+<section class="visual" aria-label="Simulation">
+<div class="topbar"><label>Display <select id="mode"><option value="water">Water surface</option><option value="map">Interference map</option><option value="rings">Circular wavefronts</option></select></label><span id="stats" role="status">Initializing renderer…</span></div>
+<div class="stage" id="stage"><canvas id="gpu" aria-hidden="true"></canvas><canvas id="cpu" hidden aria-hidden="true"></canvas><canvas id="drops" aria-label="Water sphere. Click to move the selected drop; drag to rotate. Keyboard-accessible position and camera sliders are below."></canvas></div>
+<div class="caption"><span class="ball"></span><span id="config">4 drops · Regular tetrahedron</span></div>
+<div class="buttons center"><button class="primary" id="release">Release all</button><button id="pause">Pause</button><button id="clear">Clear waves</button><button id="reset">Reset</button></div>
+<p id="note" class="note center-text">Drag to rotate; click to position the selected drop.</p></section>
+<section class="panel" aria-label="Wave settings">
+<label class="range wide"><span>Number of drops <output id="count-v">4</output></span><input id="count" type="range" min="1" max="20" step="1" value="4"></label>
+<div class="grid">
+<label class="range"><span>Wave speed <output id="speed-v">0.45 m/s</output></span><input id="speed" type="range" min="0.05" max="1.8" step="0.05" value="0.45"></label>
+<label class="range"><span>Wave damping <output id="damp-v">0.25</output></span><input id="damp" type="range" min="0" max="1.2" step="0.05" value="0.25"></label>
+<label class="range"><span>Drop interval <output id="period-v">3.5 s</output></span><input id="period" type="range" min="1" max="10" step="0.1" value="3.5"></label>
+<label class="range"><span>All drop heights <output id="allheight-v">1.0 m</output></span><input id="allheight" type="range" min="0.1" max="3" step="0.1" value="1"></label></div>
+<div class="buttons settings"><label>Release mode <select id="release-mode"><option value="all">All simultaneously</option><option value="single">Selected drop only</option></select></label><label class="check"><input id="auto" type="checkbox" checked> Repeat release</label></div>
+<div class="buttons"><button id="uniform">Restore symmetric positions</button><button id="equal">Set all heights to 1 m</button></div>
+</section>
+<section class="panel"><div class="topbar"><h2>Individual drop</h2><select id="source" aria-label="Select drop"></select></div><div class="grid">
+<label class="range"><span>Latitude <output id="lat-v"></output></span><input id="lat" type="range" min="-90" max="90" step="0.1"></label>
+<label class="range"><span>Longitude <output id="lon-v"></output></span><input id="lon" type="range" min="-180" max="180" step="0.1"></label>
+<label class="range"><span>Individual height <output id="height-v"></output></span><input id="height" type="range" min="0.1" max="3" step="0.1" value="1"></label></div></section>
+<details class="panel"><summary>Camera &amp; rendering performance</summary><div class="grid details-grid">
+<label class="range"><span>Horizontal rotation <output id="yaw-v"></output></span><input id="yaw" type="range" min="-180" max="180" step="1"></label>
+<label class="range"><span>Vertical rotation <output id="pitch-v"></output></span><input id="pitch" type="range" min="-89" max="89" step="1"></label>
+<label>Rendering quality <select id="quality"><option value="auto">Auto (adaptive)</option><option value="low">Low (320 px)</option><option value="medium">Medium (480 px)</option><option value="high">High (720 px)</option><option value="ultra">Ultra (960 px)</option></select></label><button id="camera">Reset camera</button></div><p class="note" id="performance">WebGL performs pixel shading on the graphics device. Auto quality adjusts image resolution, not wave physics.</p></details>
+<footer>Idealized circular wave packets · linear superposition · unit sphere · no external libraries</footer>
+</main><script type="module">
+
+/* ===== geometry.js ===== */
+/** Pure spherical geometry. Coordinates are [x,y,z]; y is north, z is longitude 0. */
+const PI = Math.PI;
+const TAU = 2 * PI;
+const DEG = PI / 180;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const normalize = v => { const n = Math.hypot(...v); return v.map(x => x/n); };
+const wrapLongitude = x => ((x + 180) % 360 + 360) % 360 - 180;
+function fromLatLon(lat, lon) {
+  const a = lat * DEG, b = lon * DEG;
+  return [Math.cos(a)*Math.sin(b), Math.sin(a), Math.cos(a)*Math.cos(b)];
+}
+function toLatLon(v) {
+  return { lat: Math.asin(clamp(v[1], -1, 1))/DEG, lon: Math.atan2(v[0],v[2])/DEG };
+}
+/** Exact Platonic vertices where available; Fibonacci lattice otherwise. */
+function distribute(n) {
+  n = clamp(Math.round(n), 1, 20);
+  const p = (1+Math.sqrt(5))/2, signs = [-1,1];
+  let v = [];
+  if (n===1) v = [[0,0,1]];
+  else if (n===2) v = [[1,0,0],[-1,0,0]];
+  else if (n===3) v = Array.from({length:3}, (_,i)=>[Math.cos(TAU*i/3),0,Math.sin(TAU*i/3)]);
+  else if (n===4) v = [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]];
+  else if (n===6) v = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  else if (n===8 || n===20) {
+    for (const a of signs) for (const b of signs) for (const c of signs) v.push([a,b,c]);
+    if(n===20) for(const a of signs) for(const b of signs) v.push([0,a/p,b*p],[a/p,b*p,0],[a*p,0,b/p]);
+  } else if(n===12) {
+    for(const a of signs) for(const b of signs) v.push([0,a,b*p],[a,b*p,0],[a*p,0,b]);
+  } else {
+    const golden = PI*(3-Math.sqrt(5));
+    for(let i=0;i<n;i++) {
+      const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), a=golden*i;
+      v.push([r*Math.cos(a),y,r*Math.sin(a)]);
+    }
+  }
+  return v.map(normalize);
+}
+const configurationName = n => ({1:'Single point',2:'Antipodal pair',3:'Equilateral triangle',4:'Regular tetrahedron',6:'Regular octahedron',8:'Cube',12:'Regular icosahedron',20:'Regular dodecahedron'}[n] || 'Fibonacci sphere');
+/** Orthonormal camera frame; vectors are right, up and toward the viewer. */
+function cameraBasis(yaw,pitch) {
+  const a=yaw*DEG,b=pitch*DEG;
+  return [[Math.cos(a),0,-Math.sin(a)],[-Math.sin(a)*Math.sin(b),Math.cos(b),-Math.cos(a)*Math.sin(b)],[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)]];
+}
+const project = (v,basis) => basis.map(axis=>dot(v,axis));
+function unproject(x,y,basis) {
+  const z=Math.sqrt(Math.max(0,1-x*x-y*y));
+  return [0,1,2].map(i=>basis[0][i]*x+basis[1][i]*y+basis[2][i]*z);
+}
+
+
+/* ===== model.js ===== */
+
+/** All distances in meters on a unit sphere, times in seconds. No DOM or GPU dependencies. */
+const MAX_SOURCES = 20;
+const PROFILE_SIZE = 1024;
+const PACKET_WIDTH = .92;
+const WAVE_NUMBER = 32;
+const DEFAULTS = Object.freeze({ count:4, speed:.45, damping:.25, period:3.5, height:1, auto:true, releaseMode:'all' });
+const impactDelay = height => Math.sqrt(2*height/9.81);
+
+/** The model retains a bounded history of wave packets at each source. */
+class WaveModel {
+  constructor() { this.reset(); }
+  reset() {
+    Object.assign(this, DEFAULTS);
+    this.setCount(DEFAULTS.count);
+  }
+  setCount(n) {
+    this.time=0; this.nextRelease=this.period; this.custom=false;
+    this.sources=distribute(n).map(v=>({ ...toLatLon(v), height:DEFAULTS.height, preview:true, packets:[] }));
+    if(this.auto) this.release(0);
+  }
+  emit(index) {
+    const s=this.sources[index]; if(!s) return;
+    s.preview=false;
+    s.packets.push({ released:this.time, height:s.height, impact:this.time+impactDelay(s.height), distance:0 });
+    // At the slowest speed and fastest auto-release, fewer than 84 packets coexist.
+    // This cap also bounds rapid manual clicks.
+    if(s.packets.length>100) s.packets.shift();
+  }
+  release(selected=0) {
+    if(this.releaseMode==='all') this.sources.forEach((_,i)=>this.emit(i));
+    else this.emit(selected);
+    this.nextRelease=this.time+this.period;
+  }
+  advance(dt, selected=0) {
+    const old=this.time; this.time+=Math.max(0,dt);
+    for(const s of this.sources) {
+      for(const e of s.packets) e.distance+=this.speed*Math.max(0,this.time-Math.max(old,e.impact));
+      s.packets=s.packets.filter(e=>e.distance<PI+PACKET_WIDTH);
+    }
+    if(this.auto && this.time>=this.nextRelease) this.release(selected);
+  }
+  move(index,lat,lon) {
+    const s=this.sources[index]; if(!s) return;
+    s.lat=clamp(lat,-90,90); s.lon=wrapLongitude(lon); s.packets=[]; s.preview=true; this.custom=true;
+  }
+  setHeight(index,h) {
+    const s=this.sources[index]; if(!s) return;
+    s.height=clamp(h,.1,3); s.preview=!s.packets.some(e=>this.time<e.impact);
+  }
+  setAllHeights(h) { this.sources.forEach((_,i)=>this.setHeight(i,h)); }
+  restorePositions(selected=0) {
+    distribute(this.sources.length).forEach((v,i)=>{
+      Object.assign(this.sources[i],toLatLon(v),{packets:[],preview:true});
+    });
+    this.custom=false; if(this.auto) this.release(selected);
+  }
+  clear() {
+    this.sources.forEach(s=>{s.packets=[];s.preview=false;}); this.nextRelease=this.time+this.period;
+  }
+  /** Returns only falling or explicitly previewed balls; impacted balls are absent. */
+  balls() {
+    const list=[];
+    for(const s of this.sources) {
+      const direction=fromLatLon(s.lat,s.lon);
+      if(s.preview) list.push({direction,height:s.height});
+      for(const e of s.packets) if(this.time>=e.released && this.time<e.impact) {
+        const age=this.time-e.released;
+        list.push({direction,height:Math.max(0,e.height-4.905*age*age)});
+      }
+    }
+    return list;
+  }
+}
+
+/**
+ * Compute one radial wave profile in O(samples × packets), independent of image size.
+ * Packed RGBA channels: displacement, angular derivative, crest visibility, unused.
+ * Profiles are sampled in geodesic distance d ∈ [0,π].
+ * The same table drives the WebGL renderer and its Canvas fallback.
+ */
+class ProfileBuilder {
+  constructor(size=PROFILE_SIZE) {
+    this.size=size; this.data=new Float32Array(size*MAX_SOURCES*4);
+    this.directions=new Float32Array(MAX_SOURCES*3); this.count=0;
+    this.crestLocations=[];
+    this.ds=PI/(size-1);
+    this.distances=Float64Array.from({length:size},(_,j)=>j*this.ds);
+    this.taper=Float64Array.from(this.distances,d=>Math.max(0,Math.min(1,d/.13,(PI-d)/.13)));
+  }
+  build(model) {
+    this.count=0; this.crestLocations.length=0;
+    const size=this.size, ds=this.ds, data=this.data;
+    for(const s of model.sources) {
+      const packets=s.packets.filter(e=>model.time>=e.impact && e.distance>0 && e.distance<PI+PACKET_WIDTH);
+      if(!packets.length) continue;
+      const row=this.count++, offset=row*size*4;
+      this.directions.set(fromLatLon(s.lat,s.lon),row*3);
+      data.fill(0,offset,offset+size*4);
+      const crests=[];
+      for(const e of packets) {
+        const f=e.distance, amplitude=.027*Math.sqrt(e.height);
+        const lo=Math.max(0,Math.floor((f-PACKET_WIDTH)/ds));
+        const hi=Math.min(size-1,Math.ceil(f/ds));
+        for(let j=lo;j<=hi;j++) {
+          const d=this.distances[j],q=f-d;
+          if(q<0 || q>PACKET_WIDTH) continue;
+          const env=Math.sin(PI*q/PACKET_WIDTH);
+          data[offset+4*j]+=amplitude*env*env*Math.sin(WAVE_NUMBER*q)*Math.exp(-model.damping*d)*this.taper[j];
+        }
+        for(let q=PI/(2*WAVE_NUMBER);q<PACKET_WIDTH;q+=TAU/WAVE_NUMBER) {
+          const d=f-q; if(d<=0 || d>=PI) continue;
+          const a=Math.sin(PI*q/PACKET_WIDTH);
+          crests.push({distance:d, opacity:.22+.73*a*a});
+          // Narrow Gaussian around the exact angular crest, with antialiasing in the texture.
+          const j0=Math.max(0,Math.floor((d-.015)/ds)),j1=Math.min(size-1,Math.ceil((d+.015)/ds));
+          for(let j=j0;j<=j1;j++) {
+            const z=(this.distances[j]-d)/.005;
+            const k=offset+4*j+2;
+            data[k]=Math.max(data[k],(.22+.73*a*a)*Math.exp(-.5*z*z));
+          }
+        }
+      }
+      for(let j=0;j<size;j++) {
+        const lo=Math.max(0,j-1),hi=Math.min(size-1,j+1);
+        data[offset+4*j+1]=(data[offset+4*hi]-data[offset+4*lo])/((hi-lo)*ds);
+      }
+      this.crestLocations.push(crests);
+    }
+    return this;
+  }
+}
+
+
+/* ===== renderer.js ===== */
+
+
+/** Orthographic projection shared by GPU, CPU fallback, ball layer and input. */
+// Slight margin around the sphere keeps elevated drops within the frame.
+const SPHERE_FRACTION=.38;
+const LIGHT=normalize([-.5,.64,.65]);
+const MODES={water:0,map:1,rings:2};
+
+// Full-screen triangle; no mesh, indices or vertex buffers are needed.
+const VERTEX_SHADER=`#version 300 es
+void main(){
+  vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+  gl_Position=vec4(p*2.0-1.0,0.0,1.0);
+}`;
+
+/** Each fragment independently evaluates the superposed radial profiles. */
+const FRAGMENT_SHADER=`#version 300 es
+precision highp float;
+uniform vec2 uResolution;
+uniform float uRadius;
+uniform int uCount;
+uniform int uMode;
+uniform vec3 uLight;
+uniform vec3 uSources[${MAX_SOURCES}];
+uniform highp sampler2D uProfiles;
+out vec4 color;
+const float PI=3.141592653589793;
+void main(){
+  vec2 xy=(gl_FragCoord.xy-uResolution*.5)/uRadius;
+  float r2=dot(xy,xy);
+  if(r2>=1.0){color=vec4(0.0);return;}
+  vec3 p=vec3(xy,sqrt(1.0-r2));
+  float h=0.0, slope=0.0, rings=0.0;
+  float dl=dot(p,uLight);
+  for(int i=0;i<${MAX_SOURCES};i++){
+    if(i>=uCount)break;
+    vec3 s=uSources[i];
+    float a=clamp(dot(p,s),-1.0,1.0);
+    float d=acos(a);
+    // Address texel centers; the texture interpolates angular samples.
+    vec2 uv=vec2((d/PI*${PROFILE_SIZE-1}.0+.5)/${PROFILE_SIZE}.0,(float(i)+.5)/${MAX_SOURCES}.0);
+    vec3 wave=texture(uProfiles,uv).rgb;
+    h+=wave.r;
+    if(uMode==0){
+      // Directional derivative along the tangent projection of the light.
+      slope-=wave.g*(dot(s,uLight)-a*dl)/max(.035,sqrt(max(0.0,1.0-a*a)));
+    }
+    if(uMode==2)rings=1.0-(1.0-rings)*(1.0-wave.b);
+  }
+  vec3 rgb;
+  if(uMode==1){
+    float u=clamp(h/.045,-1.0,1.0);
+    vec3 neutral=vec3(230,238,243)/255.0;
+    vec3 end=u<0.0?vec3(38,138,228)/255.0:vec3(255,128,50)/255.0;
+    rgb=mix(neutral,end,abs(u))*(.8+.2*p.z);
+  }else{
+    if(uMode==2){h=0.0;slope=0.0;}
+    float diffuse=clamp(.50+.50*dl-.72*slope,0.0,1.35);
+    float rim=pow(1.0-p.z,3.0);
+    float spec=pow(clamp(.76*p.z+.27*dl-.42*slope,0.0,1.0),18.0);
+    rgb=(vec3(10,40,68)+vec3(45,102,130)*diffuse+vec3(145,110,70)*spec+vec3(30,48,49)*rim+vec3(280,410,350)*h)/255.0;
+    if(uMode==2)rgb=mix(rgb,vec3(194,239,255)/255.0,clamp(rings,0.0,1.0));
+  }
+  color=vec4(clamp(rgb,0.0,1.0),clamp((1.0-sqrt(r2))*uRadius,0.0,1.0));
+}`;
+
+function compile(gl,type,source){
+  const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(shader);gl.deleteShader(shader);throw Error(msg);}
+  return shader;
+}
+
+/** GPU renderer consumes only profiles and a camera frame, not the UI or simulation. */
+class WebGLRenderer {
+  constructor(canvas){
+    this.canvas=canvas;
+    const gl=this.gl=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});
+    if(!gl)throw Error('WebGL 2 is unavailable');
+    const vs=compile(gl,gl.VERTEX_SHADER,VERTEX_SHADER),fs=compile(gl,gl.FRAGMENT_SHADER,FRAGMENT_SHADER);
+    const program=this.program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+    gl.deleteShader(vs);gl.deleteShader(fs);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    this.uniforms={};for(const name of ['uResolution','uRadius','uCount','uMode','uLight','uSources[0]','uProfiles'])this.uniforms[name]=gl.getUniformLocation(program,name);
+    this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);
+    this.texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
+    // RGBA16F is filterable in WebGL 2. CPU data is Float32 and converted on upload.
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,PROFILE_SIZE,MAX_SOURCES);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.uniform1i(this.uniforms.uProfiles,0);gl.uniform3fv(this.uniforms.uLight,LIGHT);
+    this.viewDirections=new Float32Array(MAX_SOURCES*3);
+    this.name='WebGL 2';
+  }
+  draw(profiles,basis,mode){
+    const gl=this.gl,u=this.uniforms,w=this.canvas.width,h=this.canvas.height;
+    gl.viewport(0,0,w,h);gl.useProgram(this.program);gl.bindVertexArray(this.vao);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
+    if(profiles.count){
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,PROFILE_SIZE,profiles.count,gl.RGBA,gl.FLOAT,profiles.data.subarray(0,PROFILE_SIZE*profiles.count*4));
+      for(let i=0;i<profiles.count;i++)this.viewDirections.set(project(profiles.directions.subarray(3*i,3*i+3),basis),3*i);
+    }
+    gl.uniform2f(u.uResolution,w,h);gl.uniform1f(u.uRadius,Math.min(w,h)*SPHERE_FRACTION);
+    gl.uniform1i(u.uCount,profiles.count);gl.uniform1i(u.uMode,MODES[mode]);gl.uniform3fv(u['uSources[0]'],this.viewDirections);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  dispose(){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteVertexArray(this.vao);gl.deleteProgram(this.program);}
+}
+
+/** Small CPU fallback for browsers with WebGL disabled. Same profiles and colors. */
+class CanvasRenderer {
+  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.name='Canvas fallback';}
+  draw(profiles,basis,mode){
+    const w=this.canvas.width,h=this.canvas.height,R=Math.min(w,h)*SPHERE_FRACTION;
+    if(!this.image||this.image.width!==w||this.image.height!==h)this.image=this.ctx.createImageData(w,h);
+    const a=this.image.data,dirs=[];
+    for(let i=0;i<profiles.count;i++)dirs.push(project(profiles.directions.subarray(3*i,3*i+3),basis));
+    const size=profiles.size,table=profiles.data;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const px=(x+.5-w/2)/R,py=(h/2-y-.5)/R,r2=px*px+py*py,k=(y*w+x)*4;
+      if(r2>=1){a[k+3]=0;continue;}
+      const z=Math.sqrt(1-r2),dl=px*LIGHT[0]+py*LIGHT[1]+z*LIGHT[2];let v=0,g=0,rings=0;
+      for(let i=0;i<dirs.length;i++){
+        const s=dirs[i],d=clamp(px*s[0]+py*s[1]+z*s[2],-1,1),f=Math.acos(d)/PI*(size-1),j=Math.min(size-2,Math.floor(f)),t=f-j,idx=(i*size+j)*4;
+        const sample=c=>table[idx+c]*(1-t)+table[idx+4+c]*t;
+        v+=sample(0);if(mode==='water')g-=sample(1)*(dot(s,LIGHT)-d*dl)/Math.max(.035,Math.sqrt(Math.max(0,1-d*d)));
+        if(mode==='rings')rings=1-(1-rings)*(1-sample(2));
+      }
+      if(mode==='map'){
+        const u=clamp(v/.045,-1,1),m=Math.abs(u),sh=.8+.2*z;
+        a[k]=(230+(u<0?-192:25)*m)*sh;a[k+1]=(238+(u<0?-100:-110)*m)*sh;a[k+2]=(243+(u<0?-15:-193)*m)*sh;
+      }else{
+        if(mode==='rings')v=g=0;
+        const d=clamp(.5+.5*dl-.72*g,0,1.35),rim=(1-z)**3,spec=clamp(.76*z+.27*dl-.42*g,0,1)**18;
+        const r=10+45*d+145*spec+30*rim+280*v,b=40+102*d+110*spec+48*rim+410*v,c=68+130*d+70*spec+49*rim+350*v;
+        a[k]=r*(1-rings)+194*rings;a[k+1]=b*(1-rings)+239*rings;a[k+2]=c*(1-rings)+255*rings;
+      }
+      a[k+3]=255*clamp((1-Math.sqrt(r2))*R,0,1);
+    }
+    this.ctx.putImageData(this.image,0,0);
+  }
+}
+
+/** Draw black spherical drops in a separate transparent 2D layer.
+ *  Height is compressed visually to keep drops in view; impact time uses real h.
+ *  Rear drops are correctly occluded by the projected sphere.
+ */
+function drawDrops(canvas,balls,basis){
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,R=Math.min(w,h)*SPHERE_FRACTION,r=R*.0367;
+  ctx.clearRect(0,0,w,h);
+  const positions=balls.map(b=>{const p=project(b.direction,basis),scale=1+r/R+.18*b.height/(1+.35*b.height);return {x:cx+R*p[0]*scale,y:cy-R*p[1]*scale,z:p[2]*scale};}).sort((a,b)=>a.z-b.z);
+  for(const p of positions){
+    ctx.save();if(p.z<0){ctx.beginPath();ctx.rect(0,0,w,h);ctx.arc(cx,cy,R,0,2*PI);ctx.clip('evenodd');}
+    const grad=ctx.createRadialGradient(p.x-.36*r,p.y-.39*r,.05*r,p.x,p.y,r);
+    for(const [s,c] of [[0,'#8d8d8d'],[.19,'#515151'],[.48,'#252525'],[.83,'#080808'],[1,'#020202']])grad.addColorStop(s,c);
+    ctx.beginPath();ctx.arc(p.x,p.y,r,0,2*PI);ctx.fillStyle=grad;ctx.fill();ctx.restore();
+  }
+}
+
+
+/* ===== app.js ===== */
+
+
+
+/** UI controller. The model and renderers can be reused without this file. */
+function startApp(doc=document){
+  const $=id=>doc.getElementById(id), on=(id,event,fn)=>$(id).addEventListener(event,fn);
+  const model=new WaveModel(), profiles=new ProfileBuilder();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let renderer,selected=0,yaw=18,pitch=14,paused=reduce,dirty=true,quality='auto',resolution=0,autoSize=600;
+  let fps=0,lastDraw=0,lastStats=0,frames=0,windowStart=performance.now(),slowWindows=0,fastWindows=0;
+  const gpu=$('gpu'),cpu=$('cpu'),overlay=$('drops');
+  function fallback(reason){
+    if(renderer instanceof CanvasRenderer)return;
+    gpu.hidden=true;cpu.hidden=false;renderer=new CanvasRenderer(cpu);autoSize=300;resolution=0;dirty=true;
+    $('performance').textContent='WebGL 2 unavailable or lost. Using a lower-resolution Canvas fallback. '+reason;
+    resize();
+  }
+  try{renderer=new WebGLRenderer(gpu);}catch(error){console.warn('WebGL fallback:',error);fallback('');}
+  gpu.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('Graphics context lost.');});
+  function resize(){
+    const sizes={low:320,medium:480,high:720,ultra:960};
+    const chosen=quality==='auto'?autoSize:sizes[quality];
+    const size=renderer instanceof CanvasRenderer?Math.min(480,chosen):chosen;
+    if(size===resolution)return;
+    resolution=size;
+    // Quality denotes the long edge. Preserve the same aspect ratio in both layers.
+    renderer.canvas.width=size;
+    renderer.canvas.height=Math.round(size*550/760);
+    // Keep ball edges crisp even if the surface resolution is reduced.
+    const os=Math.max(760,size);
+    overlay.width=os;overlay.height=Math.round(os*550/760);dirty=true;
+  }
+  function sync(rebuild=false){
+    const s=model.sources[selected];
+    if(rebuild){$('source').replaceChildren();model.sources.forEach((_,i)=>{const o=doc.createElement('option');o.value=i;o.textContent='Drop '+(i+1);$('source').append(o);});}
+    $('source').value=selected;$('count').value=model.sources.length;$('count-v').textContent=model.sources.length;
+    $('config').textContent=model.sources.length+' '+(model.sources.length===1?'drop':'drops')+' · '+(model.custom?'Custom positions':configurationName(model.sources.length));
+    for(const [id,v,suffix,digits] of [['lat',s.lat,'°',1],['lon',s.lon,'°',1],['height',s.height,' m',1],['speed',model.speed,' m/s',2],['damp',model.damping,'',2],['period',model.period,' s',1],['yaw',yaw,'°',0],['pitch',pitch,'°',0]]){
+      $(id).value=v;$(id+'-v').textContent=v.toFixed(digits)+suffix;
+    }
+    const same=model.sources.every(q=>Math.abs(q.height-model.sources[0].height)<1e-8);
+    $('allheight-v').textContent=same?model.sources[0].height.toFixed(1)+' m':'Mixed';if(same)$('allheight').value=model.sources[0].height;
+    $('pause').textContent=paused?'Resume':'Pause';$('release').textContent=model.releaseMode==='all'?'Release all':'Release selected';
+    const mode=$('mode').value;
+    $('note').textContent=mode==='map'?'Orange: crests · Blue: troughs · Pale: near-zero displacement.':mode==='rings'?'Individual circular crests are shown in light blue.':'Drag to rotate; click to position the selected drop. Balls vanish at impact.';
+    dirty=true;
+  }
+  function reset(){model.reset();selected=0;yaw=18;pitch=14;paused=reduce;$('mode').value='water';$('auto').checked=true;$('release-mode').value='all';$('quality').value=quality='auto';autoSize=renderer instanceof CanvasRenderer?300:600;resize();sync(true);}
+  function camera(a,b){yaw=wrapLongitude(a);pitch=clamp(b,-89,89);sync();}
+  function draw(){const basis=cameraBasis(yaw,pitch);profiles.build(model);renderer.draw(profiles,basis,$('mode').value);drawDrops(overlay,model.balls(),basis);dirty=false;}
+  function stats(now){
+    if(now-lastStats<400)return;lastStats=now;
+    $('stats').textContent=renderer.name+' · '+resolution+' px · '+(paused?'Paused':Math.round(fps)+' fps')+' · '+model.time.toFixed(1)+' s';
+  }
+  on('count','input',()=>{model.setCount(Number($('count').value));selected=0;sync(true);});
+  on('source','change',()=>{selected=Number($('source').value);sync();});
+  on('lat','input',()=>{model.move(selected,Number($('lat').value),model.sources[selected].lon);sync();});
+  on('lon','input',()=>{model.move(selected,model.sources[selected].lat,Number($('lon').value));sync();});
+  on('height','input',()=>{model.setHeight(selected,Number($('height').value));sync();});
+  on('allheight','input',()=>{model.setAllHeights(Number($('allheight').value));sync();});
+  on('equal','click',()=>{model.setAllHeights(1);sync();});
+  on('uniform','click',()=>{model.restorePositions(selected);sync();});
+  on('speed','input',()=>{model.speed=Number($('speed').value);sync();});
+  on('damp','input',()=>{model.damping=Number($('damp').value);sync();});
+  on('period','input',()=>{model.period=Number($('period').value);model.nextRelease=model.time+model.period;sync();});
+  on('release-mode','change',()=>{model.releaseMode=$('release-mode').value;model.nextRelease=model.time+model.period;sync();});
+  on('auto','change',()=>{model.auto=$('auto').checked;if(model.auto)model.nextRelease=model.time;sync();});
+  on('mode','change',()=>sync());on('release','click',()=>{model.release(selected);paused=false;sync();});
+  on('pause','click',()=>{paused=!paused;sync();});on('clear','click',()=>{model.clear();sync();});on('reset','click',reset);
+  on('yaw','input',()=>camera(Number($('yaw').value),pitch));on('pitch','input',()=>camera(yaw,Number($('pitch').value)));on('camera','click',()=>camera(18,14));
+  on('quality','change',()=>{quality=$('quality').value;resize();sync();});
+  let pointer=null;
+  overlay.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,moved:false};overlay.setPointerCapture(e.pointerId);});
+  overlay.addEventListener('pointermove',e=>{if(!pointer||e.pointerId!==pointer.id)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;if(Math.hypot(dx,dy)>5)pointer.moved=true;if(pointer.moved)camera(pointer.yaw-dx*.55,pointer.pitch+dy*.55);});
+  overlay.addEventListener('pointerup',e=>{if(!pointer||e.pointerId!==pointer.id)return;const moved=pointer.moved;pointer=null;if(moved)return;const r=overlay.getBoundingClientRect();
+    // Orthographic projection uses the shorter canvas edge for both axes.
+    const radius=Math.min(r.width,r.height)*SPHERE_FRACTION;
+    const x=(e.clientX-r.left-r.width/2)/radius,y=(r.height/2-(e.clientY-r.top))/radius;if(x*x+y*y>1)return;const p=toLatLon(unproject(x,y,cameraBasis(yaw,pitch)));model.move(selected,p.lat,p.lon);sync();});
+  overlay.addEventListener('pointercancel',()=>{pointer=null;});
+  reset();draw();
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
+    if(!paused&&!doc.hidden){model.advance(dt,selected);dirty=true;}
+    const interval=renderer instanceof CanvasRenderer?1000/25:0;
+    if(dirty&&now-lastDraw>=interval){draw();lastDraw=now;frames++;}
+    if(now-windowStart>=1500){
+      fps=frames*1000/(now-windowStart);frames=0;windowStart=now;
+      if(!paused&&!doc.hidden&&quality==='auto'){
+        slowWindows=fps< (renderer instanceof CanvasRenderer?17:42)?slowWindows+1:0;
+        fastWindows=fps>55?fastWindows+1:0;
+        if(slowWindows>=1){autoSize=Math.max(260,Math.round(autoSize*.8));slowWindows=0;resize();}
+        if(fastWindows>=3&&renderer instanceof WebGLRenderer){autoSize=Math.min(720,Math.round(autoSize*1.15));fastWindows=0;resize();}
+      }
+    }
+    stats(now);requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return {model,profiles,get renderer(){return renderer;}};
+}
+startApp();
+
+</script></body></html>

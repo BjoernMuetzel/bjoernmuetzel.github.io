@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { distribute, dot, cameraBasis, project, unproject } from '../src/geometry.js';
+import { WaveModel, ProfileBuilder, impactDelay } from '../src/model.js';
+test('all distributions have correct counts and unit directions',()=>{for(let n=1;n<=20;n++){const a=distribute(n);assert.equal(a.length,n);a.forEach(v=>assert.ok(Math.abs(dot(v,v)-1)<1e-12));}});
+test('tetrahedral pairwise dot products',()=>{const a=distribute(4);for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.ok(Math.abs(dot(a[i],a[j])+1/3)<1e-12);});
+test('projection and unprojection are inverses on visible hemisphere',()=>{const b=cameraBasis(24,-31),p=unproject(.2,-.4,b),v=project(p,b);assert.ok(Math.abs(v[0]-.2)<1e-12);assert.ok(Math.abs(v[1]+.4)<1e-12);});
+test('balls disappear at impact; speed changes preserve traveled distance',()=>{const m=new WaveModel();m.auto=false;assert.equal(m.balls().length,4);m.advance(impactDelay(1));assert.equal(m.balls().length,0);m.advance(1);const p=m.sources[0].packets[0];assert.ok(Math.abs(p.distance-.45)<1e-12);m.speed=.1;m.advance(2);assert.ok(Math.abs(p.distance-.65)<1e-12);});
+test('profiles are identical for synchronized equal-height sources and finite',()=>{const m=new WaveModel(),p=new ProfileBuilder();m.auto=false;m.advance(2);p.build(m);assert.equal(p.count,4);const row=p.size*4;assert.deepEqual(p.data.slice(0,row),p.data.slice(row,2*row));assert.ok(p.data.slice(0,row).some(x=>x!==0));assert.ok(p.data.every(Number.isFinite));m.clear();assert.equal(p.build(m).count,0);});
+test('single release, count reset, heights and positions',()=>{const m=new WaveModel();m.auto=false;m.setCount(12);assert.equal(m.sources.length,12);assert.ok(m.sources.every(s=>s.height===1));m.releaseMode='single';m.release(4);assert.equal(m.sources.filter(s=>s.packets.length).length,1);m.setHeight(4,2);m.move(4,10,20);assert.equal(m.sources[4].lat,10);assert.equal(m.sources[4].packets.length,0);assert.equal(m.custom,true);});

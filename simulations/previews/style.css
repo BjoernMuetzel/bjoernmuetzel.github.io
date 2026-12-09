@@ -2,7 +2,8 @@
 
 .sim-preview {
   display: block;
-  width: min(580px,100%);
+  /* Three quarters of the previous min(580px, 100%) width. */
+  width: min(435px,75%);
   margin: 18px auto 28px;
   text-align: center;
 }
