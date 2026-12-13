@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triomera</title>
+<meta name="description" content="Triomera is a two-player strategy board game you play in the browser, against a friend on the same device or against the computer at easy, normal or hard level. Blue and ivory armies of rocks, papers and scissors race across an hourglass-shaped hexagonal board, jumping in chains like Chinese checkers and capturing by rock-paper-scissors. Pieces glide along their jump paths, masters stand on a gold pedestal, and a side panel tracks captures, arrivals and the move list.">
+
+<style>
+/* Shared look: a graphite game housing (same in light and dark themes), an ivory board tray, team colours from the rulebook. */
+:root{color-scheme:dark;--bg:#1c1e22;--panel:#26292f;--line:#3a3e46;--ink:#f1f0ec;--muted:#a9adb5;--tray:#f4f2ec;--blue:#245b99;--red:#ba3c3c;--focus:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:18px max(4vw,16px) 6px}
+header h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;letter-spacing:-0.01em}
+header p{margin:0;color:var(--muted);font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:20px;padding:10px max(4vw,16px) 28px;max-width:1240px;margin:0 auto;align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <h1><span class="brand-mark" aria-hidden="true">▲</span> Triomera</h1>
+  <p>Race. Capture. Outmaneuver.</p>
+</header>
+
+<main>
+  <style>
+  #stage{position:relative}
+  #status{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;font-weight:500;margin-bottom:8px}
+  #status .chip{width:14px;height:14px;border-radius:50%;flex:none}
+  #tray{background:var(--tray);border-radius:18px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  #board{display:block;width:100%;height:auto;touch-action:manipulation}
+  #board .cell{stroke:#7b8a99;stroke-width:1.6;fill:#fff}
+  #board .z1{fill:#dde8f6;stroke:#245b99}#board .z2{fill:#f6dede;stroke:#ba3c3c}
+  #board .z3{fill:#d8e8fa;stroke:#245b99}#board .z4{fill:#f9dcdd;stroke:#ba3c3c}
+  #board .lattice{stroke:#c3cad2;stroke-width:1.4}
+  #board .zone-label{font:600 13px system-ui,sans-serif;letter-spacing:.02em}
+  #board .piece{cursor:default;transition:transform .16s ease-in-out}
+  #board .piece.mine{cursor:pointer}
+  #board .piece:focus,#board .target:focus{outline:none}
+  #board .piece:focus-visible circle:nth-of-type(2){stroke:#111;stroke-width:3}
+  #board .target:focus-visible .dot{opacity:1;fill:#000}
+  #board .piece text{font:600 15px system-ui,sans-serif;fill:#fff;pointer-events:none}
+  #board .piece.gone{opacity:0;transition:opacity .35s}
+  #board .target{cursor:pointer}
+  #board .target circle{fill:rgba(255,255,255,0);stroke:none}
+  #board .target .dot{fill:#1c1e22;opacity:.55}
+  #board .target:hover .dot,#board .target:focus .dot{opacity:.9}
+  #board .sel{fill:none;stroke:#111;stroke-width:3;stroke-dasharray:5 4}
+  #board .last{fill:none;stroke:#e0a400;stroke-width:3}
+  #board .path{fill:none;stroke:#1c1e22;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 7;opacity:.7}
+  #board .cross{stroke:#111;stroke-width:4;stroke-linecap:round}
+  #choice{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+  #choice.open{display:flex}
+  #banner{display:none;margin-top:12px;padding:14px 16px;border-radius:12px;background:var(--panel);font-size:18px;font-weight:500}
+  #banner.open{display:block}
+  .btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:#f1f0ec;color:#1c1e22;border-color:#f1f0ec;font-weight:500}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  </style>
+  <section id="stage" aria-label="Game board">
+    <div id="status" role="status" aria-live="polite"><span class="chip"></span><span id="status-text">Loading…</span></div>
+    <div id="tray"><svg id="board" viewBox="0 0 736 640" role="img" aria-label="Triomera board"></svg></div>
+    <div class="piece-key" aria-label="Piece key"><span><i class="key-rock"></i> Rock</span><span><i class="key-paper"></i> Paper</span><span><i class="key-cone"></i> Scissors</span><span><i class="key-master"></i> Master</span></div>
+    <div id="choice" role="group" aria-label="Choose which jump to make"></div>
+    <div id="banner" role="alert"></div>
+  </section>
+
+  <style>
+  aside{display:grid;gap:14px}
+  .card{background:var(--panel);border-radius:14px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:17px;font-weight:600}
+  .player{display:grid;gap:6px}
+  .player .name{display:flex;align-items:center;gap:8px;font-weight:600}
+  .player .name .who{color:var(--muted);font-weight:400;font-size:14px}
+  .meter{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+  .meter .bar{height:8px;border-radius:4px;background:#3a3e46;overflow:hidden}
+  .meter .bar i{display:block;height:100%;width:0;transition:width .3s}
+  .meter b{color:var(--ink);font-weight:500;text-align:right}
+  .players{display:grid;gap:14px}
+  .player.turn{outline:2px solid var(--ink);outline-offset:6px;border-radius:6px}
+  .quiet{font-size:13px;color:var(--muted);margin-top:10px}
+  form{display:grid;gap:10px}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg label{flex:1 1 auto;min-width:5.5em}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px}
+  .seg input:checked+span{background:#f1f0ec;color:#1c1e22;border-color:#f1f0ec;font-weight:500}
+  .seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+  .field-label{font-size:14px;color:var(--muted)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  #log{margin:0;padding:0 0 0 2.4em;max-height:240px;overflow:auto;font-size:14px;color:var(--muted)}
+  #log li{padding:1px 0}#log li b{color:var(--ink);font-weight:500}
+  details summary{cursor:pointer;font-weight:600;min-height:32px}
+  details ul{margin:6px 0 0;padding-left:1.2em;font-size:14px;color:var(--muted)}
+  details li{margin-bottom:5px}
+  </style>
+  <aside>
+    <div class="card players">
+      <div class="player" id="p0"></div>
+      <div class="player" id="p1"></div>
+      <div class="quiet" id="quiet"></div>
+    </div>
+
+    <div class="card">
+      <h2>New game</h2>
+      <form id="setup">
+        <div class="seg" role="radiogroup" aria-label="Opponent">
+          <label><input type="radio" name="mode" id="mode-ai" value="ai" checked><span>vs computer</span></label>
+          <label><input type="radio" name="mode" id="mode-two" value="two"><span>Two players</span></label>
+        </div>
+        <div id="ai-options" style="display:grid;gap:10px">
+          <span class="field-label">Difficulty</span>
+          <div class="seg" role="radiogroup" aria-label="Difficulty">
+            <label><input type="radio" name="level" id="lv-easy" value="easy"><span>Easy</span></label>
+            <label><input type="radio" name="level" id="lv-normal" value="normal" checked><span>Normal</span></label>
+            <label><input type="radio" name="level" id="lv-hard" value="hard"><span>Hard</span></label>
+          </div>
+          <span class="field-label">You play</span>
+          <div class="seg" role="radiogroup" aria-label="Your colour">
+            <label><input type="radio" name="colour" id="col-blue" value="0" checked><span>Blue (moves first)</span></label>
+            <label><input type="radio" name="colour" id="col-red" value="1"><span>Ivory</span></label>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" type="submit" id="new-game">Start new game</button>
+          <button class="btn" type="button" id="undo">Undo</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Moves</h2>
+      <ol id="log"></ol>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>How to play</summary>
+        <ul>
+          <li><b>Goal:</b> get 6 pieces into your destination triangle (Blue: bottom right, Ivory: top right), or capture 10 enemy pieces.</li>
+          <li><b>Move:</b> step to a neighbouring empty field, or jump over an adjacent piece to the empty field beyond, and keep jumping in any direction. No field twice in one turn, and no mixing steps with jumps.</li>
+          <li><b>Capture:</b> jumping an enemy piece your type beats removes it at the end of your turn. Rock beats scissors, scissors beat paper, paper beats rock. Qualifying jumps capture automatically; you need not choose a capturing move.</li>
+          <li><b>Masters:</b> a capturing piece becomes a permanent master (gold pedestal) if your capture score is at least three at the end of the turn. Masters may also step two fields in a straight line over empty fields, without entering or crossing the enemy goal.</li>
+          <li><b>Enemy destination:</b> you may jump through it mid-sequence but never stop in it. Your own goal is not immune to capture; pieces may leave it.</li>
+          <li><b>Draws:</b> the same position three times, or 100 turns with no capture and no new arrivals record. A player with no legal move loses.</li>
+          <li><b>Playing here:</b> click one of your pieces, then a marked field. Hover a field to preview the jump path; crosses show what it captures. Green dots indicate moves; coral dots indicate captures.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<style>
+:root{--bg:#161c20;--panel:#222b30;--line:#3d474a;--ink:#f4eee3;--muted:#b0b8b7;--tray:#1b2226;--focus:#efce8d;--blue:#315b91;--red:#e5cfaa}
+html,body{font-family:system-ui,sans-serif;background:radial-gradient(ellipse at 20% 0%,#30383a 0%,#161c20 65%);min-height:100vh}
+header{max-width:1240px;margin:auto;padding-top:25px;padding-bottom:11px;gap:18px}
+header h1{font-family:system-ui,sans-serif;font-weight:550;letter-spacing:normal;font-size:24px}
+header p{font-size:13px;text-transform:uppercase;letter-spacing:.13em;color:#c6b997}
+.brand-mark{font-size:.55em;color:#d5ac63;vertical-align:.13em}
+main{gap:22px;grid-template-columns:minmax(0,1.85fr) minmax(270px,.9fr)}
+#tray{padding:9px;border:1px solid #3b4546;border-radius:15px;box-shadow:0 15px 35px #0005,inset 0 1px 0 #ffffff0c;background:#1b2226}
+#board .cell{fill:url(#hole);stroke:#937044;stroke-width:1.15}
+#board .z1,#board .z3{fill:url(#blueHole);stroke:#304966}
+#board .z2,#board .z4{fill:url(#ivoryHole);stroke:#9f8762}
+#board .lattice{stroke:#72502e;stroke-width:1.3;opacity:.56}
+#board .zone-label{font:600 12px system-ui,sans-serif;letter-spacing:1.5px}
+#board .piece:focus-visible .hit{stroke:#fff4c4;stroke-width:3;stroke-dasharray:4 3}
+#board .sel{stroke:#eaf9d2;stroke-width:3;stroke-dasharray:5 3;filter:drop-shadow(0 0 1px #253220)}
+#board .last{stroke:#fff1c9;stroke-width:2;stroke-dasharray:3 3;opacity:.9}
+#board .target .dot{fill:#416d43;stroke:#eff9d9;stroke-width:1.7;opacity:1}
+#board .target .capture-dot{fill:#b84939;stroke:#fff0cf}
+#board .target:hover .dot,#board .target:focus .dot{stroke-width:3;opacity:1}
+#board .target:focus-visible .dot{fill:#295b33}
+#board .path{stroke:#335c38;stroke-width:3.5;stroke-dasharray:3 6}
+#board .cross{stroke:#f15f4e;stroke-width:4;filter:drop-shadow(0 0 1px #4f231d)}
+#status{font-size:16px;letter-spacing:.015em}
+.card{border:1px solid #384345;border-radius:12px;box-shadow:0 4px 15px #0002;background:#222b30}
+.card h2,details summary{color:#f0e6d4;font-weight:600;font-size:15px;letter-spacing:.02em}
+.player.turn{outline:1px solid #cbb68c;outline-offset:5px}
+.meter .bar{background:#394247}.meter{grid-template-columns:6.5em minmax(0,1fr) 2.8em;font-size:13px}
+.btn.primary,.seg input:checked+span{background:#e5cfaa;color:#28241e;border-color:#e5cfaa}
+.btn,.seg span{border-radius:7px}.seg span{font-size:13px}
+.piece-key{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;font-size:12px;color:#c9c1af;padding:13px 6px 0;letter-spacing:.015em}
+.piece-key span{display:flex;align-items:center;gap:7px}.piece-key i{display:inline-block;width:12px;height:12px;background:#c4cbd0}
+.piece-key .key-rock{border-radius:2px;background:linear-gradient(145deg,#e5e8e6,#7f8d94)}
+.piece-key .key-paper{height:13px;border-bottom:3px solid #7f8d94;background:#d2d8db}
+.piece-key .key-cone{clip-path:polygon(50% 0,100% 100%,0 100%);background:linear-gradient(90deg,#7f8d94,#e5e8e6,#7f8d94)}
+.piece-key .key-master{height:7px;border-radius:50%;background:linear-gradient(90deg,#a16c2b,#f3d58b,#a16c2b)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#tray{padding:3px}.piece-key{gap:12px}header{gap:8px}header p{font-size:11px}}
+</style>
+<script>
+/**
+ * Triomera — rules engine and computer opponent.
+ *
+ * Everything in here is pure computation on a compact game state; nothing
+ * touches the page. The whole function is also serialised into a Web Worker
+ * (see ui.js), so it must stay self-contained: no references to outer scope.
+ *
+ * ---------------------------------------------------------------------------
+ * Board
+ *   146 fields on a triangular lattice, 13 rows, shaped like an hourglass.
+ *   Row r has its first field at half-column `left(r)` and fields every two
+ *   half-columns, so each field is addressed by (row, x) with x in half-units.
+ *   Neighbours: (r, x±2) and (r±1, x±1).
+ *
+ * Rules implemented (Triomera rulebook, playtest edition 2)
+ *   - Move: one step to an adjacent empty field, or a jumping sequence over
+ *     adjacent occupied fields onto the empty field beyond; no field may be
+ *     visited twice in one sequence (the start field included).
+ *   - Capture: jumping an enemy piece your type beats (rock > scissors >
+ *     paper > rock) marks it; marked pieces stay as platforms until the turn
+ *     ends, then are removed. Capturing is never compulsory.
+ *   - Promotion: a player's first two captures never promote. Afterwards a
+ *     piece becomes a master at the end of any turn in which it captures and
+ *     its owner's capture score is three or more. Masters may also step two
+ *     fields in a straight line over empty fields.
+ *   - The opponent's destination may be crossed only mid-jump; no move may
+ *     end there (and a master's two-field step may not pass through it).
+ *   - Win: 6 own pieces in your destination at the end of your turn, or
+ *     10 captures. A player with no legal move loses.
+ *   - Draw: threefold repetition (handled by the game controller) or 100
+ *     consecutive turns without a capture or a new arrivals record.
+ * ---------------------------------------------------------------------------
+ */
+function createTriomeraEngine() {
+  'use strict';
+
+  // ===== Rule constants ======================================================
+  const ARRIVALS_TO_WIN = 6;
+  const CAPTURES_TO_WIN = 10;
+  const EXEMPT_CAPTURES = 2;        // first captures per player that never promote
+  const NO_PROGRESS_LIMIT = 100;    // turns without capture / new arrival record
+
+  const BLUE = 0, RED = 1;
+  const ROCK = 0, PAPER = 1, SCISSORS = 2;
+  const TYPE_LETTERS = 'RPS';
+  /** a beats b  <=>  b is the type "two after" a: R>S, P>R, S>P. */
+  const beats = (a, b) => b === (a + 2) % 3;
+
+  // ===== Board geometry ======================================================
+  const HALF = 6;                   // rows above (and below) the narrow middle row
+  const TOP_ROW = 14;               // fields in the top and bottom rows
+  const ROWS = 2 * HALF + 1;
+  const ZONE = { NEUTRAL: 0, BLUE_START: 1, RED_START: 2, BLUE_GOAL: 3, RED_GOAL: 4 };
+  const GOAL_ZONE = [ZONE.BLUE_GOAL, ZONE.RED_GOAL];   // indexed by colour
+  const DIRS = [[0, 2], [0, -2], [-1, 1], [-1, -1], [1, 1], [1, -1]];
+  const OPPOSITE = [1, 0, 5, 4, 3, 2];                  // index of the reverse direction
+
+  /** cells[i] = { r, x, zone, name } ; idOf(r, x) -> index or -1 */
+  const cells = [];
+  const idByRX = new Map();
+  for (let r = 0; r < ROWS; r++) {
+    const left = r <= HALF ? r : 2 * HALF - r;
+    const len = TOP_ROW - left;
+    for (let k = 0; k < len; k++) {
+      let zone = ZONE.NEUTRAL;
+      if (r <= 4 && k < 5 - r) zone = ZONE.BLUE_START;
+      if (r <= 4 && k >= len - (5 - r)) zone = ZONE.RED_GOAL;
+      if (r >= ROWS - 5 && k < r - (ROWS - 6)) zone = ZONE.RED_START;
+      if (r >= ROWS - 5 && k >= len - (r - (ROWS - 6))) zone = ZONE.BLUE_GOAL;
+      idByRX.set(r * 64 + left + 2 * k, cells.length);
+      // Human-readable name: row letter A..M (top to bottom), field number from the left.
+      cells.push({ r, x: left + 2 * k, zone, name: String.fromCharCode(65 + r) + (k + 1) });
+    }
+  }
+  const NC = cells.length;                              // 146
+  const idOf = (r, x) => (idByRX.has(r * 64 + x) ? idByRX.get(r * 64 + x) : -1);
+
+  /** nb[i*6+d] = neighbour of field i in direction d, or -1. */
+  const nb = new Int16Array(NC * 6).fill(-1);
+  cells.forEach((c, i) => DIRS.forEach(([dr, dx], d) => { nb[i * 6 + d] = idOf(c.r + dr, c.x + dx); }));
+
+  /** dist[c][i] = fewest single steps from field i to colour c's destination. */
+  const dist = [0, 1].map(c => {
+    const D = new Int16Array(NC).fill(999), queue = [];
+    cells.forEach((cell, i) => { if (cell.zone === GOAL_ZONE[c]) { D[i] = 0; queue.push(i); } });
+    for (let h = 0; h < queue.length; h++) {
+      const u = queue[h];
+      for (let d = 0; d < 6; d++) {
+        const v = nb[u * 6 + d];
+        if (v < 0 || cells[v].zone === GOAL_ZONE[1 - c] || D[v] <= D[u] + 1) continue;
+        D[v] = D[u] + 1; queue.push(v);
+      }
+    }
+    return D;
+  });
+
+  // ===== Pieces ===============================================================
+  // Ids 0..14 are blue, 15..29 red. Within a colour, ids follow the start layout.
+  const NP = 30;
+  const START_LAYOUT = ['RPSPR', 'SRSP', 'PRS', 'SR', 'P'];  // from the outer row inwards
+  const pieceType = new Uint8Array(NP);
+  const startCell = new Int16Array(NP);
+  {
+    let id = 0;
+    for (const colour of [BLUE, RED]) {
+      START_LAYOUT.forEach((row, i) => {
+        const r = colour === BLUE ? i : ROWS - 1 - i;
+        const left = r <= HALF ? r : 2 * HALF - r;
+        [...row].forEach((letter, k) => {
+          pieceType[id] = TYPE_LETTERS.indexOf(letter);
+          startCell[id] = idOf(r, left + 2 * k);
+          id++;
+        });
+      });
+    }
+  }
+  const colourOf = p => (p >= 15 ? RED : BLUE);
+
+  // ===== Game state ===========================================================
+  // One Int16Array per position, so copying a position is a single .slice().
+  const S_BOARD = 0;                // [NC]  piece id on each field, or -1
+  const S_POS = S_BOARD + NC;       // [NP]  field of each piece
+  const S_ALIVE = S_POS + NP;       // [NP]  1 while on the board
+  const S_MASTER = S_ALIVE + NP;    // [NP]  1 once promoted
+  const S_SCORE = S_MASTER + NP;    // [2]   captures made by each colour
+  const S_ARRIVED = S_SCORE + 2;    // [2]   own pieces currently in own destination
+  const S_RECORD = S_ARRIVED + 2;   // [2]   best simultaneous arrivals so far
+  const S_SIDE = S_RECORD + 2;      //       colour to move
+  const S_QUIET = S_SIDE + 1;       //       turns since the last progress
+  const S_PLY = S_QUIET + 1;        //       turns played
+  const STATE_LEN = S_PLY + 1;
+
+  function newGame() {
+    const s = new Int16Array(STATE_LEN);
+    s.fill(-1, S_BOARD, S_BOARD + NC);
+    for (let p = 0; p < NP; p++) { s[S_POS + p] = startCell[p]; s[S_ALIVE + p] = 1; s[startCell[p]] = p; }
+    return s;
+  }
+
+  // ===== Move generation ======================================================
+  // A move: { piece, from, to, captures (bitmask over the enemy's 15 piece
+  // slots), nCaptures, path (fields landed on, only when requested), order }.
+  //
+  // Jump sequences are explored depth first. Different routes reaching the same
+  // field with the same set of captures are the same move, so each
+  // (field, capture set) pair is expanded only once per piece, using a small
+  // open-addressing table cleared by bumping a stamp.
+  const SEEN_SIZE = 8192;
+  const seenKey = new Uint32Array(SEEN_SIZE), seenStamp = new Uint32Array(SEEN_SIZE);
+  let stamp = 0;
+  function firstVisit(key) {
+    let h = (Math.imul(key, 2654435761) >>> 19) & (SEEN_SIZE - 1);
+    while (seenStamp[h] === stamp) { if (seenKey[h] === key) return false; h = (h + 1) & (SEEN_SIZE - 1); }
+    seenStamp[h] = stamp; seenKey[h] = key; return true;
+  }
+  const visited = new Uint8Array(NC);
+
+  function makeMove(piece, from, to, captures, path) {
+    let n = 0; for (let m = captures; m; m &= m - 1) n++;
+    const c = colourOf(piece);
+    return { piece, from, to, captures, nCaptures: n, path,
+             order: n * 10000 + (dist[c][from] - dist[c][to]) * 10 };
+  }
+
+  function generateMoves(s, capturesOnly = false, withPaths = false) {
+    const moves = [], c = s[S_SIDE], enemyGoal = GOAL_ZONE[1 - c];
+    for (let p = c * 15; p < c * 15 + 15; p++) {
+      if (!s[S_ALIVE + p]) continue;
+      const from = s[S_POS + p];
+      if (!capturesOnly) {
+        for (let d = 0; d < 6; d++) {          // single steps (and master double steps)
+          const a = nb[from * 6 + d];
+          if (a < 0 || s[a] >= 0 || cells[a].zone === enemyGoal) continue;
+          moves.push(makeMove(p, from, a, 0, withPaths ? [from, a] : null));
+          if (s[S_MASTER + p]) {
+            const b = nb[a * 6 + d];
+            if (b >= 0 && s[b] < 0 && cells[b].zone !== enemyGoal)
+              moves.push(makeMove(p, from, b, 0, withPaths ? [from, b] : null));
+          }
+        }
+      }
+      // Jump sequences. The moving piece leaves its field for the duration.
+      stamp++; s[from] = -1; visited[from] = 1;
+      const path = [from];
+      const jump = (cur, mask) => {
+        for (let d = 0; d < 6; d++) {
+          const over = nb[cur * 6 + d]; if (over < 0) continue;
+          const q = s[over]; if (q < 0) continue;
+          const land = nb[over * 6 + d];
+          if (land < 0 || s[land] >= 0 || visited[land]) continue;
+          const m = (colourOf(q) !== c && beats(pieceType[p], pieceType[q])) ? mask | (1 << (q % 15)) : mask;
+          if (!firstVisit((land << 16) | m)) continue;
+          visited[land] = 1; path.push(land);
+          if (cells[land].zone !== enemyGoal && (!capturesOnly || m))
+            moves.push(makeMove(p, from, land, m, withPaths ? path.slice() : null));
+          jump(land, m);
+          visited[land] = 0; path.pop();
+        }
+      };
+      jump(from, 0);
+      visited[from] = 0; s[from] = p;
+    }
+    return moves;
+  }
+
+  // ===== Applying a move ======================================================
+  /** Returns a new state; the input is left untouched. */
+  function applyMove(s0, mv) {
+    const s = s0.slice(), c = s[S_SIDE], p = mv.piece, goal = GOAL_ZONE[c];
+    s[mv.from] = -1; s[mv.to] = p; s[S_POS + p] = mv.to;
+    if (cells[mv.from].zone === goal) s[S_ARRIVED + c]--;
+    if (cells[mv.to].zone === goal) s[S_ARRIVED + c]++;
+    if (mv.nCaptures) {
+      for (let b = 0; b < 15; b++) {
+        if (!(mv.captures >> b & 1)) continue;
+        const q = (1 - c) * 15 + b, at = s[S_POS + q];
+        s[at] = -1; s[S_ALIVE + q] = 0;
+        if (cells[at].zone === GOAL_ZONE[1 - c]) s[S_ARRIVED + 1 - c]--;
+      }
+      s[S_SCORE + c] += mv.nCaptures;
+      if (s[S_SCORE + c] > EXEMPT_CAPTURES) s[S_MASTER + p] = 1;
+    }
+    let progress = mv.nCaptures > 0;
+    if (s[S_ARRIVED + c] > s[S_RECORD + c]) { s[S_RECORD + c] = s[S_ARRIVED + c]; progress = true; }
+    s[S_QUIET] = progress ? 0 : s[S_QUIET] + 1;
+    s[S_SIDE] = 1 - c; s[S_PLY]++;
+    return s;
+  }
+
+  /** Colour that has just won with its last move, or -1. */
+  function winnerAfterMove(s) {
+    const c = 1 - s[S_SIDE];
+    return s[S_ARRIVED + c] >= ARRIVALS_TO_WIN || s[S_SCORE + c] >= CAPTURES_TO_WIN ? c : -1;
+  }
+  const winReason = (s, c) => (s[S_ARRIVED + c] >= ARRIVALS_TO_WIN ? 'arrival' : 'capture');
+  const isQuietDraw = s => s[S_QUIET] >= NO_PROGRESS_LIMIT;
+  /** Identity of a position for the repetition rule. */
+  const positionKey = s => s.join(',');
+
+  // ===== Evaluation ===========================================================
+  // Score from the side to move's point of view. Weights come from the
+  // self-play tuning: race progress of the best six pieces dominates, the
+  // rest of the army is pulled forward a little ("advance the whole army"),
+  // material and masters count, and loose pieces are penalised.
+  const WEIGHTS = { material: 60, captureScore: 3, race: 10, tail: 3, arrived: 30, master: 25, loose: 20 };
+  const raceBuf = new Int16Array(15);
+
+  function sideValue(s, c) {
+    let n = 0, masters = 0;
+    for (let p = c * 15; p < c * 15 + 15; p++) {
+      if (!s[S_ALIVE + p]) continue;
+      raceBuf[n++] = dist[c][s[S_POS + p]];
+      masters += s[S_MASTER + p];
+    }
+    const d = Array.from(raceBuf.subarray(0, n)).sort((a, b) => a - b);
+    let race = 0, tail = 0;
+    for (let i = 0; i < n; i++) (i < 6 ? (race += d[i]) : (tail += d[i]));
+    if (n < 6) race += (6 - n) * 40;               // cannot win by arrival any more
+    const sc = s[S_SCORE + c], W = WEIGHTS;
+    return W.material * n + W.captureScore * sc * sc - W.race * race - W.tail * tail
+         + W.arrived * s[S_ARRIVED + c] + W.master * masters;
+  }
+
+  /** Pieces of colour c that an enemy piece next to them could jump and take. */
+  function loosePieces(s, c) {
+    let n = 0;
+    for (let p = c * 15; p < c * 15 + 15; p++) {
+      if (!s[S_ALIVE + p]) continue;
+      const at = s[S_POS + p];
+      for (let d = 0; d < 6; d++) {
+        const e = nb[at * 6 + d]; if (e < 0) continue;
+        const q = s[e]; if (q < 0 || colourOf(q) === c || !beats(pieceType[q], pieceType[p])) continue;
+        const land = nb[at * 6 + OPPOSITE[d]];
+        if (land >= 0 && s[land] < 0 && cells[land].zone !== GOAL_ZONE[c]) { n++; break; }
+      }
+    }
+    return n;
+  }
+
+  function evaluate(s) {
+    const c = s[S_SIDE];
+    return sideValue(s, c) - sideValue(s, 1 - c)
+         + WEIGHTS.loose * loosePieces(s, 1 - c) - Math.round(WEIGHTS.loose / 3) * loosePieces(s, c);
+  }
+
+  // ===== Search ===============================================================
+  // Negamax with alpha-beta pruning, followed by a capture-only quiescence
+  // search so that exchanges are not cut off half way.
+  const WIN = 900000;
+  const LEVELS = {
+    easy:   { depth: 1, quiescence: 0, noise: 90, timeMs: 1000 },  // short-sighted, often imprecise
+    normal: { depth: 2, quiescence: 3, noise: 8,  timeMs: 3000 },
+    hard:   { depth: 4, quiescence: 4, noise: 0,  timeMs: 5000 },  // iterative deepening
+  };
+
+  let nodes = 0, deadline = Infinity, aborted = false;
+  const timeUp = () => { if ((++nodes & 1023) === 0 && Date.now() > deadline) aborted = true; return aborted; };
+  const byOrder = (a, b) => b.order - a.order;
+
+  function quiescence(s, alpha, beta, ply, depthLeft) {
+    if (timeUp()) return 0;
+    const stand = evaluate(s);
+    if (depthLeft <= 0 || stand >= beta) return stand;
+    if (stand > alpha) alpha = stand;
+    const moves = generateMoves(s, true).sort(byOrder);
+    for (const m of moves) {
+      const t = applyMove(s, m);
+      const v = winnerAfterMove(t) >= 0 ? WIN - ply : -quiescence(t, -beta, -alpha, ply + 1, depthLeft - 1);
+      if (v > alpha) { alpha = v; if (alpha >= beta) break; }
+    }
+    return alpha;
+  }
+
+  function negamax(s, depth, alpha, beta, ply, qDepth) {
+    if (isQuietDraw(s)) return 0;
+    if (depth <= 0) return quiescence(s, alpha, beta, ply, qDepth);
+    if (timeUp()) return 0;
+    const moves = generateMoves(s).sort(byOrder);
+    if (!moves.length) return -WIN + ply;            // no legal move: side to move loses
+    let best = -2 * WIN;
+    for (const m of moves) {
+      const t = applyMove(s, m);
+      const v = winnerAfterMove(t) >= 0 ? WIN - ply : -negamax(t, depth - 1, -beta, -alpha, ply + 1, qDepth);
+      if (v > best) best = v;
+      if (v > alpha) { alpha = v; if (alpha >= beta) break; }
+    }
+    return best;
+  }
+
+  /**
+   * Choose a move for the side to move.
+   * Levels with noise score every root move exactly and pick at random among
+   * those within `noise` of the best; the noiseless level deepens iteratively
+   * and keeps the deepest search that finished in time.
+   */
+  function chooseMove(s, levelName = 'normal', random = Math.random) {
+    const L = LEVELS[levelName] || LEVELS.normal;
+    let moves = generateMoves(s).sort(byOrder);
+    if (!moves.length) return null;
+    for (const m of moves) if (winnerAfterMove(applyMove(s, m)) >= 0) return { move: m, depth: 1 };
+
+    nodes = 0; aborted = false; deadline = Date.now() + L.timeMs;
+    let chosen = moves[0], reached = 0;
+    for (let depth = 1; depth <= L.depth; depth++) {
+      const scored = [];
+      let alpha = -2 * WIN, best = null;
+      for (const m of moves) {
+        const t = applyMove(s, m);
+        // With noise we need every move's exact score; without it, moves that
+        // cannot beat the best so far are cut short and only bounded above.
+        const lowerBound = L.noise > 0 ? -2 * WIN : alpha;
+        const v = -negamax(t, depth - 1, -2 * WIN, -lowerBound, 1, L.quiescence);
+        if (aborted) break;
+        scored.push({ m, v });
+        if (v > alpha) { alpha = v; best = m; }
+      }
+      if (aborted) break;                                         // keep the last complete depth
+      scored.sort((a, b) => b.v - a.v);
+      if (L.noise > 0) {
+        const pool = scored.filter(x => x.v >= scored[0].v - L.noise);
+        chosen = pool[Math.floor(random() * pool.length)].m;
+      } else {
+        chosen = best;                                            // bounds are not exact: no ties
+      }
+      moves = scored.map(x => x.m);                               // best first for the next depth
+      reached = depth;
+    }
+    return { move: chosen, depth: reached, nodes };
+  }
+
+  // ===== Public interface =====================================================
+  return {
+    BLUE, RED, ROCK, PAPER, SCISSORS, TYPE_LETTERS, ZONE, ARRIVALS_TO_WIN, CAPTURES_TO_WIN,
+    EXEMPT_CAPTURES, NO_PROGRESS_LIMIT, ROWS, NC, NP, cells, pieceType, colourOf, beats, LEVELS,
+    S: { BOARD: S_BOARD, POS: S_POS, ALIVE: S_ALIVE, MASTER: S_MASTER, SCORE: S_SCORE,
+         ARRIVED: S_ARRIVED, SIDE: S_SIDE, QUIET: S_QUIET, PLY: S_PLY },
+    newGame, generateMoves, applyMove, winnerAfterMove, winReason, isQuietDraw, positionKey,
+    evaluate, chooseMove,
+  };
+}
+</script>
+<script>
+/**
+ * Triomera — page controller.
+ *
+ * Responsibilities
+ *   - draw the board (static lattice once, pieces and highlights per turn)
+ *   - turn clicks into moves, including choosing between jumps that end on
+ *     the same field but capture different pieces
+ *   - run the game: win / draw detection, undo, move log
+ *   - ask the computer for moves (in a Web Worker so the page stays responsive)
+ *   - remember settings and the game in progress between visits
+ *
+ * All rules live in the engine (createTriomeraEngine); this file never
+ * decides what is legal on its own.
+ */
+{
+  'use strict';
+
+  const E = createTriomeraEngine();
+  const S = E.S;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const TEAM = [{ name: 'Blue', colour: '#315b91', light: '#7597c9', label: '#b9d4f5', top: '#6489ba', side: '#132b50', edge: '#142d52' },
+                { name: 'Ivory', colour: '#e5cfaa', light: '#fff3d7', label: '#f5e0ba', top: '#fff4da', side: '#b8a27d', edge: '#847050' }];
+  const TYPE_NAMES = ['rock', 'paper', 'scissors'];
+  const STORAGE_KEY = 'triomera.v1';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HOP_MS = reducedMotion ? 0 : 170;
+
+  // ===== Drawing geometry =====================================================
+  const HU = 26, RH = 45, MX = 38, MY = 56, PIECE_R = 18;
+  const VIEW_W = 2 * MX + 26 * HU, VIEW_H = MY + 12 * RH + 48;
+  const cx = i => MX + E.cells[i].x * HU;
+  const cy = i => MY + E.cells[i].r * RH;
+
+  // ===== Game state ===========================================================
+  const game = {
+    settings: { mode: 'ai', level: 'normal', human: E.BLUE },
+    states: [],          // states[k]: position after k moves
+    moves: [],           // moves[k]: move played from states[k]
+    seen: new Map(),     // position key -> occurrences (threefold repetition)
+    legal: [],           // legal moves (with paths) for the side to move
+    over: null,          // { winner: colour | -1, text }
+    selected: -1,        // selected piece id, or -1
+    busy: false,         // animating or waiting for the computer
+  };
+  const now = () => game.states[game.states.length - 1];
+  const sideToMove = () => now()[S.SIDE];
+  const isComputer = colour => game.settings.mode === 'ai' && colour !== game.settings.human;
+  const humanCanMove = () => !game.over && !game.busy && !isComputer(sideToMove());
+
+  // ===== DOM helpers ==========================================================
+  const $ = id => document.getElementById(id);
+  function svg(tag, attrs = {}, parent = null) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  const board = $('board');
+  board.setAttribute('viewBox', `0 0 ${VIEW_W} ${VIEW_H}`);
+
+  // ===== Static board =========================================================
+  const layers = {};
+  // The artwork is pure SVG. Coordinates, hit targets and game rules are unchanged.
+  function drawBoard() {
+    const defs = svg('defs', {}, board);
+    function gradient(id, stops, x1='0%', y1='0%', x2='100%', y2='100%') {
+      const g = svg('linearGradient', { id, x1, y1, x2, y2 }, defs);
+      stops.forEach(([offset, colour]) => svg('stop', { offset, 'stop-color': colour }, g));
+    }
+    TEAM.forEach((t, c) => {
+      gradient(`front${c}`, [['0%',t.top],['30%',t.colour],['100%',t.side]], '0%','0%','75%','100%');
+      gradient(`top${c}`, [['0%',t.light],['100%',t.top]]);
+      gradient(`side${c}`, [['0%',t.colour],['100%',t.side]]);
+      gradient(`cone${c}`, [['0%',t.side],['25%',t.light],['46%',t.colour],['78%',t.side],['100%',t.edge]], '0%','0%','100%','0%');
+    });
+    gradient('goldSide', [['0%','#77501d'],['24%','#d8a951'],['48%','#f3d58b'],['75%','#ae7625'],['100%','#69451c']], '0%','0%','100%','0%');
+    gradient('goldTop', [['0%','#fff0b2'],['100%','#bd8835']]);
+    gradient('woodEdge', [['0%','#a5753e'],['100%','#69411e']], '0%','0%','0%','100%');
+    gradient('woodLight', [['0%','#fff8da'],['100%','#71411b']], '0%','0%','100%','100%');
+    gradient('hole', [['0%','#a88050'],['48%','#dfbd88'],['100%','#f4d6a0']], '0%','0%','0%','100%');
+    gradient('blueHole', [['0%','#304966'],['100%','#7c9abd']], '0%','0%','0%','100%');
+    gradient('ivoryHole', [['0%','#a18c69'],['100%','#f5e4c4']], '0%','0%','0%','100%');
+    // The six sides of the tray trace the hourglass lattice. The offset gives
+    // all perimeter fields a full rim and room for their pieces.
+    const midY = MY + 6*RH, bottomY = MY + 12*RH;
+    const left = MX-29, right = VIEW_W-MX+29;
+    const shape = `${left},${MY-28} ${right},${MY-28} ${right-6*HU},${midY} ${right},${bottomY+26} ${left},${bottomY+26} ${left+6*HU},${midY}`;
+    svg('polygon', {points:shape, fill:'#090b0d', opacity:'.55', transform:'translate(0 9)', 'stroke-linejoin':'round', stroke:'#090b0d','stroke-width':9},board);
+    svg('polygon', {points:shape, fill:'url(#woodEdge)', transform:'translate(0 5)', stroke:'#704b29','stroke-width':8,'stroke-linejoin':'round'},board);
+    const clip = svg('clipPath',{id:'woodClip'},defs);
+    svg('polygon',{points:shape},clip);
+    svg('polygon',{points:shape,fill:'#d2ad77',stroke:'#e8c58e','stroke-width':4,'stroke-linejoin':'round'},board);
+    svg('image', {href: 'data:image/jpeg;base64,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', x:0,y:0,width:VIEW_W,height:VIEW_H,preserveAspectRatio:'none','clip-path':'url(#woodClip)'},board);
+    svg('polygon',{points:shape,fill:'url(#woodLight)',opacity:'.10','clip-path':'url(#woodClip)'},board);
+    svg('polygon',{points:shape,fill:'none',stroke:'#f2d39a','stroke-width':2.2,'stroke-linejoin':'round'},board);
+    const lattice = svg('g', {}, board);
+    E.cells.forEach((cell, i) => {
+      for (const [dr, dx] of [[0, 2], [1, 1], [1, -1]]) {
+        const j = E.cells.findIndex(o => o.r === cell.r + dr && o.x === cell.x + dx);
+        if (j >= 0) svg('line', { class: 'lattice', x1: cx(i), y1: cy(i), x2: cx(j), y2: cy(j) }, lattice);
+      }
+    });
+    const fields = svg('g', {}, board);
+    E.cells.forEach((cell, i) => {
+      const x=cx(i),y=cy(i);
+      svg('circle',{class:`cell z${cell.zone}`,cx:x,cy:y,r:PIECE_R+1},fields);
+      svg('circle',{cx:x,cy:y+.9,r:PIECE_R-2,fill:'none',stroke:'#fff4d7','stroke-width':.8,opacity:.42},fields);
+    });
+    const label = (text, x, y, anchor, colour) => {
+      const t = svg('text', { class: 'zone-label', x, y, 'text-anchor': anchor, fill: colour }, board);
+      t.textContent = text;
+    };
+    const bottom = MY + 12 * RH + 43;
+    label('BLUE  /  START', MX, 19, 'start', TEAM[0].label);
+    label('IVORY  /  GOAL', VIEW_W - MX, 19, 'end', TEAM[1].label);
+    label('IVORY  /  START', MX, bottom, 'start', TEAM[1].label);
+    label('BLUE  /  GOAL', VIEW_W - MX, bottom, 'end', TEAM[0].label);
+    layers.under = svg('g', {}, board);
+    layers.pieces = svg('g', {}, board);
+    layers.over = svg('g', {}, board);
+  }
+
+  // ===== Pieces ===============================================================
+  // Each piece is drawn in the same slightly elevated orthographic view.
+  // Its base stays on the cell centre; a master is raised on a universal gold foot.
+  const pieceEls = [];
+  function createPieces() {
+    for (let p = 0; p < E.NP; p++) {
+      const c = E.colourOf(p), t=TEAM[c];
+      const g = svg('g', { class: 'piece', 'data-id': p }, layers.pieces);
+      svg('title',{},g).textContent=`${t.name} ${TYPE_NAMES[E.pieceType[p]]}`;
+      svg('circle',{r:PIECE_R+3,fill:'transparent',class:'hit'},g);
+      svg('ellipse',{cx:2,cy:11,rx:17,ry:6.6,fill:'#2b170a',opacity:.26},g);
+      const ring=svg('g',{class:'ring',visibility:'hidden','pointer-events':'none'},g);
+      svg('path',{d:'M -18 7 A 18 7 0 0 1 18 7 L 18 13 A 18 7 0 0 1 -18 13 Z',fill:'url(#goldSide)',stroke:'#8f6126','stroke-width':.8},ring);
+      svg('ellipse',{cy:7,rx:18,ry:7,fill:'url(#goldTop)',stroke:'#fff0ad','stroke-width':1},ring);
+      const body=svg('g',{class:'piece-body','pointer-events':'none'},g);
+      const face=(d,fill)=>svg('path',{d,fill,stroke:t.edge,'stroke-width':.85,'stroke-linejoin':'round'},body);
+      if (E.pieceType[p]===0) {
+        // Compact cube: front, right, and lit top.
+        face('M -14 -9 L 6 -5 L 6 14 L -14 10 Z',`url(#front${c})`);
+        face('M 6 -5 L 15 -14 L 15 5 L 6 14 Z',`url(#side${c})`);
+        face('M -14 -9 L -5 -18 L 15 -14 L 6 -5 Z',`url(#top${c})`);
+        svg('path',{d:'M -13 -8 L 5 -4 L 5 12',fill:'none',stroke:t.light,opacity:.46,'stroke-width':.75},body);
+      } else if(E.pieceType[p]===1) {
+        // Upright square sheet: no backward tilt, with a slim visible edge
+        // and a low, centered supporting foot.
+        face('M -15 6 L 15 6 L 15 12 L -15 12 Z',`url(#front${c})`);
+        face('M 15 6 L 18 2 L 18 8 L 15 12 Z',`url(#side${c})`);
+        face('M -15 6 L -12 2 L 18 2 L 15 6 Z',`url(#top${c})`);
+        face('M 12 -19 L 15 -22 L 15 3 L 12 6 Z',`url(#side${c})`);
+        face('M -12 -19 L 12 -19 L 12 6 L -12 6 Z',`url(#front${c})`);
+        face('M -12 -19 L -9 -22 L 15 -22 L 12 -19 Z',`url(#top${c})`);
+        svg('path',{d:'M -11 5 L -11 -18 L 11 -18',fill:'none',stroke:t.light,'stroke-width':.85,opacity:.65},body);
+      } else {
+        // Pointed scissors: an axisymmetric cone with an elliptical foot.
+        face('M 0 -24 Q 1 -24 2 -21 L 15 7 A 15 7 0 1 1 -15 7 L -2 -21 Q -1 -24 0 -24 Z',`url(#cone${c})`);
+        svg('path',{d:'M 0 -21 L -6 5',fill:'none',stroke:t.light,'stroke-width':1,opacity:.34},body);
+        svg('path',{d:'M -14 8 Q 0 18 14 8',fill:'none',stroke:t.edge,'stroke-width':.8,opacity:.8},body);
+      }
+      g.addEventListener('click', ev => { ev.stopPropagation(); onPieceClick(p); });
+      g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPieceClick(p); } });
+      pieceEls.push(g);
+    }
+  }
+  const placePiece = (p, cell) => pieceEls[p].setAttribute('transform', `translate(${cx(cell)} ${cy(cell)})`);
+  const pieceLabel = (s, p) =>
+    `${TEAM[E.colourOf(p)].name} ${TYPE_NAMES[E.pieceType[p]]}${s[S.MASTER + p] ? ' master' : ''} on ${E.cells[s[S.POS + p]].name}`;
+
+  function renderPieces() {
+    const s = now(), mine = humanCanMove() ? sideToMove() : -1;
+    for (let p = 0; p < E.NP; p++) {
+      const g = pieceEls[p], alive = !!s[S.ALIVE + p];
+      g.style.display = alive ? '' : 'none';
+      g.classList.remove('gone');
+      if (!alive) continue;
+      placePiece(p, s[S.POS + p]);
+      const master = !!s[S.MASTER + p];
+      g.querySelector('.ring').setAttribute('visibility', master ? 'visible' : 'hidden');
+      g.querySelector('.piece-body').setAttribute('transform', master ? 'translate(0 -5)' : 'translate(0 0)');
+      const selectable = E.colourOf(p) === mine && game.legal.some(m => m.piece === p);
+      g.classList.toggle('mine', selectable);
+      if (selectable) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); }
+      else { g.removeAttribute('tabindex'); g.removeAttribute('role'); }
+      g.setAttribute('aria-label', pieceLabel(s, p));
+    }
+  }
+
+  // ===== Highlights: last move, selection, targets, previews =================
+  function renderOverlay() {
+    layers.under.replaceChildren(); layers.over.replaceChildren();
+    const last = game.moves[game.moves.length - 1];
+    if (last) {
+      // Pale rings mark where the last move started and ended.
+      for (const f of [last.from, last.to]) svg('circle', { class: 'last', cx: cx(f), cy: cy(f), r: PIECE_R + 4 }, layers.under);
+      if (last.path && last.path.length > 2) drawPath(last.path, layers.under, 0.35);
+    }
+    if (game.selected < 0 || !humanCanMove()) return;
+    const p = game.selected, at = now()[S.POS + p];
+    svg('circle', { class: 'sel', cx: cx(at), cy: cy(at), r: PIECE_R + 6 }, layers.under);
+    // One target per destination field; several moves may share it.
+    const byField = new Map();
+    for (const m of game.legal) if (m.piece === p) (byField.get(m.to) || byField.set(m.to, []).get(m.to)).push(m);
+    for (const [field, options] of byField) {
+      options.sort((a, b) => b.nCaptures - a.nCaptures);
+      const g = svg('g', { class: 'target', tabindex: 0, role: 'button',
+        'aria-label': `Move to ${E.cells[field].name}${options[0].nCaptures ? `, captures ${options[0].nCaptures}` : ''}` }, layers.over);
+      svg('circle', { cx: cx(field), cy: cy(field), r: PIECE_R + 2 }, g);
+      svg('circle', { class: options[0].nCaptures ? 'dot capture-dot' : 'dot', cx: cx(field), cy: cy(field), r: options[0].nCaptures ? 9 : 7 }, g);
+      const show = () => preview(options[0]), hide = () => preview(null);
+      g.addEventListener('mouseenter', show); g.addEventListener('focus', show);
+      g.addEventListener('mouseleave', hide); g.addEventListener('blur', hide);
+      const choose = () => (options.length === 1 ? commitHumanMove(options[0]) : offerChoice(options));
+      g.addEventListener('click', ev => { ev.stopPropagation(); choose(); });
+      g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choose(); } });
+    }
+  }
+
+  function drawPath(path, parent, opacity = 0.7) {
+    const pts = path.map(i => `${cx(i)},${cy(i)}`).join(' ');
+    return svg('polyline', { class: 'path', points: pts, opacity }, parent);
+  }
+
+  /** Show a move's route and mark the pieces it would capture. */
+  let previewEl = null;
+  function preview(move) {
+    if (previewEl) previewEl.remove();
+    previewEl = null;
+    if (!move) return;
+    previewEl = svg('g', { 'pointer-events': 'none' }, layers.over);
+    if (move.path && move.path.length > 2) drawPath(move.path, previewEl);
+    const s = now(), enemy = 1 - E.colourOf(move.piece);
+    for (let b = 0; b < 15; b++) {
+      if (!(move.captures >> b & 1)) continue;
+      const at = s[S.POS + enemy * 15 + b], x = cx(at), y = cy(at), d = 9;
+      svg('line', { class: 'cross', x1: x - d, y1: y - d, x2: x + d, y2: y + d }, previewEl);
+      svg('line', { class: 'cross', x1: x - d, y1: y + d, x2: x + d, y2: y - d }, previewEl);
+    }
+  }
+
+  const capturedNames = (s, move) => {
+    const enemy = 1 - E.colourOf(move.piece), names = [];
+    for (let b = 0; b < 15; b++) if (move.captures >> b & 1) names.push(TYPE_NAMES[E.pieceType[enemy * 15 + b]]);
+    return names;
+  };
+
+  /** Several jumps end on the same field with different captures: let the player pick. */
+  function offerChoice(options) {
+    const box = $('choice');
+    box.replaceChildren();
+    const intro = document.createElement('span');
+    intro.textContent = 'Which jump?';
+    box.appendChild(intro);
+    for (const m of options) {
+      const b = document.createElement('button');
+      b.className = 'btn' + (m === options[0] ? ' primary' : '');
+      const caps = capturedNames(now(), m);
+      b.textContent = caps.length ? `Capture ${caps.join(', ')}` : 'No capture';
+      b.addEventListener('mouseenter', () => preview(m));
+      b.addEventListener('focus', () => preview(m));
+      b.addEventListener('click', () => commitHumanMove(m));
+      box.appendChild(b);
+    }
+    const cancel = document.createElement('button');
+    cancel.className = 'btn'; cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', closeChoice);
+    box.appendChild(cancel);
+    box.classList.add('open');
+    box.querySelector('button').focus();
+  }
+  function closeChoice() { $('choice').classList.remove('open'); $('choice').replaceChildren(); preview(null); }
+
+  // ===== Input ================================================================
+  function onPieceClick(p) {
+    if (!humanCanMove()) return;
+    closeChoice();
+    if (E.colourOf(p) !== sideToMove() || !game.legal.some(m => m.piece === p)) return;
+    game.selected = game.selected === p ? -1 : p;
+    renderOverlay();
+  }
+  board.addEventListener('click', () => { if (game.selected >= 0) { game.selected = -1; closeChoice(); renderOverlay(); } });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && game.selected >= 0) { game.selected = -1; closeChoice(); renderOverlay(); }
+  });
+
+  function commitHumanMove(move) {
+    if (!humanCanMove()) return;
+    closeChoice();
+    playMove(move, true);
+  }
+
+  // ===== Game flow ============================================================
+  function recountPositions() {
+    game.seen = new Map();
+    for (const s of game.states) {
+      const k = E.positionKey(s);
+      game.seen.set(k, (game.seen.get(k) || 0) + 1);
+    }
+  }
+
+  function startGame(settings, replay = []) {
+    cancelComputer();
+    game.settings = { ...settings };
+    game.states = [E.newGame()]; game.moves = []; game.over = null; game.selected = -1;
+    // Replay a saved game, accepting only moves that are legal at each step.
+    for (const saved of replay) {
+      const s = now();
+      if (E.winnerAfterMove(s) >= 0 && game.moves.length) break;
+      const m = E.generateMoves(s, false, true)
+        .find(x => x.piece === saved.p && x.to === saved.t && x.captures === saved.c);
+      if (!m) break;
+      game.moves.push(m); game.states.push(E.applyMove(s, m));
+    }
+    recountPositions();
+    closeChoice();
+    $('log').replaceChildren(...game.moves.map((m, k) => logItem(game.states[k], m, game.states[k + 1], k)));
+    afterTurn();
+  }
+
+  /** Record a move, animate it, then continue the game. */
+  function playMove(move, animate) {
+    const before = now(), after = E.applyMove(before, move);
+    game.moves.push(move); game.states.push(after);
+    const k = E.positionKey(after);
+    game.seen.set(k, (game.seen.get(k) || 0) + 1);
+    game.selected = -1;
+    $('log').appendChild(logItem(before, move, after, game.moves.length - 1));
+    $('log').lastElementChild.scrollIntoView({ block: 'nearest' });
+    game.busy = true;
+    renderOverlay();
+    const token = ++animationId;            // a newer game / undo makes this animation stale
+    animateMove(before, move, animate).then(() => {
+      if (token !== animationId) return;
+      game.busy = false; afterTurn();
+    });
+  }
+
+  /** Decide whether the game is over; otherwise prepare the next turn. */
+  function afterTurn() {
+    const s = now();
+    game.over = null;
+    const w = game.moves.length ? E.winnerAfterMove(s) : -1;
+    if (w >= 0) {
+      game.over = { winner: w, text: E.winReason(s, w) === 'arrival'
+        ? `${TEAM[w].name} wins with six pieces home.` : `${TEAM[w].name} wins with ten captures.` };
+    } else if (E.isQuietDraw(s)) {
+      game.over = { winner: -1, text: `Draw: ${E.NO_PROGRESS_LIMIT} turns without a capture or a new arrival.` };
+    } else if (game.seen.get(E.positionKey(s)) >= 3) {
+      game.over = { winner: -1, text: 'Draw: the same position has occurred three times.' };
+    }
+    game.legal = game.over ? [] : E.generateMoves(s, false, true);
+    if (!game.over && !game.legal.length) {
+      const loser = s[S.SIDE];
+      game.over = { winner: 1 - loser, text: `${TEAM[1 - loser].name} wins: ${TEAM[loser].name} has no legal move.` };
+    }
+    render();
+    save();
+    if (!game.over && isComputer(sideToMove())) askComputer();
+  }
+
+  function undo() {
+    if (!game.moves.length) return;
+    cancelComputer();
+    // Against the computer, step back to the last position where the human was to move.
+    do { game.moves.pop(); game.states.pop(); $('log').lastElementChild?.remove(); }
+    while (game.moves.length && isComputer(sideToMove()));
+    game.selected = -1; closeChoice(); recountPositions();
+    afterTurn();
+  }
+
+  // ===== Animation ============================================================
+  let animationId = 0;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function animateMove(before, move, animate) {
+    renderPanel();
+    if (animate && HOP_MS > 0) {
+      const route = move.path || [move.from, move.to];
+      for (let i = 1; i < route.length; i++) { placePiece(move.piece, route[i]); await wait(HOP_MS); }
+      const enemy = 1 - E.colourOf(move.piece);
+      for (let b = 0; b < 15; b++) if (move.captures >> b & 1) pieceEls[enemy * 15 + b].classList.add('gone');
+      if (move.nCaptures) await wait(350);
+    }
+  }
+
+  // ===== Computer player ======================================================
+  // The engine source is copied into a Web Worker so searching never freezes
+  // the page. If workers are unavailable, the search runs on the main thread.
+  let worker = null, workerFailed = false, requestId = 0;
+  function makeWorker() {
+    if (workerFailed) return null;
+    try {
+      const src = `${createTriomeraEngine.toString()}
+        const engine = createTriomeraEngine();
+        onmessage = e => {
+          const { id, state, level } = e.data;
+          const r = engine.chooseMove(Int16Array.from(state), level);
+          postMessage({ id, move: r && { piece: r.move.piece, to: r.move.to, captures: r.move.captures } });
+        };`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      w.onmessage = e => receiveComputerMove(e.data.id, e.data.move);
+      w.onerror = () => { workerFailed = true; worker = null; if (game.busy) askComputer(); };
+      return w;
+    } catch (err) { workerFailed = true; return null; }
+  }
+
+  function askComputer() {
+    const id = ++requestId, s = now();
+    game.busy = true; renderPanel();
+    if (!worker) worker = makeWorker();
+    if (worker) { worker.postMessage({ id, state: Array.from(s), level: game.settings.level }); return; }
+    setTimeout(() => {                                     // fallback: think on the page itself
+      const r = E.chooseMove(s, game.settings.level);
+      receiveComputerMove(id, r && { piece: r.move.piece, to: r.move.to, captures: r.move.captures });
+    }, 30);
+  }
+
+  function receiveComputerMove(id, pick) {
+    if (id !== requestId || !pick) return;                 // stale answer (undo / new game)
+    const move = game.legal.find(m => m.piece === pick.piece && m.to === pick.to && m.captures === pick.captures);
+    game.busy = false;
+    if (move) playMove(move, true);
+  }
+
+  /** Forget any search in progress (a stopped worker is rebuilt on demand). */
+  function cancelComputer() {
+    requestId++; animationId++;
+    if (worker && game.busy) { worker.terminate(); worker = null; }
+    game.busy = false;
+  }
+
+  // ===== Side panel ===========================================================
+  function meter(label, value, max, colour) {
+    const pct = Math.min(100, (100 * value) / max);
+    return `<div class="meter"><span>${label}</span><span class="bar"><i style="width:${pct}%;background:${colour}"></i></span><b>${value}/${max}</b></div>`;
+  }
+
+  function renderPanel() {
+    const s = now(), side = s[S.SIDE];
+    [0, 1].forEach(c => {
+      let masters = 0;
+      for (let p = c * 15; p < c * 15 + 15; p++) masters += s[S.ALIVE + p] && s[S.MASTER + p];
+      const who = game.settings.mode === 'two' ? '' : isComputer(c) ? `computer, ${game.settings.level}` : 'you';
+      const el = $(`p${c}`);
+      el.innerHTML =
+        `<div class="name"><span class="chip" style="width:14px;height:14px;border-radius:50%;background:${TEAM[c].colour}"></span>` +
+        `${TEAM[c].name}${who ? ` <span class="who">${who}</span>` : ''}</div>` +
+        meter('Captures', s[S.SCORE + c], E.CAPTURES_TO_WIN, TEAM[c].colour) +
+        meter('Pieces home', s[S.ARRIVED + c], E.ARRIVALS_TO_WIN, TEAM[c].colour) +
+        `<div class="meter"><span>Masters</span><span></span><b>${masters}</b></div>`;
+      el.classList.toggle('turn', !game.over && side === c);
+    });
+    $('quiet').textContent = `Turn ${s[S.PLY] + 1} · ${s[S.QUIET]} of ${E.NO_PROGRESS_LIMIT} turns without progress`;
+
+    let text;
+    if (game.over) text = game.over.text;
+    else if (game.busy && isComputer(side)) text = `${TEAM[side].name} (computer) is thinking…`;
+    else if (game.settings.mode === 'ai') text = `Your move, ${TEAM[side].name}`;
+    else text = `${TEAM[side].name} to move`;
+    $('status-text').textContent = text;
+    $('status').querySelector('.chip').style.background = game.over
+      ? (game.over.winner >= 0 ? TEAM[game.over.winner].colour : '#a9adb5') : TEAM[side].colour;
+
+    const banner = $('banner');
+    banner.classList.toggle('open', !!game.over);
+    banner.textContent = game.over ? `${game.over.text} Start a new game, or undo to try again.` : '';
+    $('undo').disabled = !game.moves.length;
+  }
+
+  function render() { renderPieces(); renderOverlay(); renderPanel(); }
+
+  /** One line of the move list, e.g. "Blue R C3 → G7 · takes scissors · master". */
+  function logItem(before, move, after, k) {
+    const li = document.createElement('li');
+    const c = E.colourOf(move.piece), b = document.createElement('b');
+    b.textContent = `${TEAM[c].name} ${E.TYPE_LETTERS[E.pieceType[move.piece]]}`;
+    li.appendChild(b);
+    const route = move.path && move.path.length > 2 ? move.path : [move.from, move.to];
+    let rest = ` ${route.map(i => E.cells[i].name).join(' → ')}`;
+    const caps = capturedNames(before, move);
+    if (caps.length) rest += ` · takes ${caps.join(', ')}`;
+    if (after[S.MASTER + move.piece] && !before[S.MASTER + move.piece]) rest += ' · master';
+    li.appendChild(document.createTextNode(rest));
+    li.value = k + 1;
+    return li;
+  }
+
+  // ===== Settings form ========================================================
+  const form = $('setup');
+  function readForm() {
+    return { mode: form.mode.value, level: form.level.value, human: Number(form.colour.value) };
+  }
+  function writeForm(st) {
+    $(st.mode === 'two' ? 'mode-two' : 'mode-ai').checked = true;
+    $(`lv-${st.level}`).checked = true;
+    $(st.human === E.RED ? 'col-red' : 'col-blue').checked = true;
+    $('ai-options').style.display = st.mode === 'two' ? 'none' : 'grid';
+  }
+  form.addEventListener('change', () => writeForm(readForm()));
+  form.addEventListener('submit', ev => { ev.preventDefault(); startGame(readForm()); });
+  $('undo').addEventListener('click', undo);
+
+  // ===== Saving ==============================================================
+  // The game is stored as its list of moves and replayed on load.
+  const snapshot = () => ({ settings: game.settings,
+    moves: game.moves.map(m => ({ p: m.piece, t: m.to, c: m.captures })) });
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot())); } catch (e) { /* storage unavailable */ } }
+  function loadSaved() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { return null; } }
+
+  // ===== Start ================================================================
+  function boot(hotData) {
+    drawBoard();
+    createPieces();
+    const saved = (hotData && hotData.settings) ? hotData : loadSaved();
+    const settings = { mode: 'ai', level: 'normal', human: E.BLUE, ...(saved && saved.settings) };
+    if (!E.LEVELS[settings.level]) settings.level = 'normal';
+    writeForm(settings);
+    startGame(settings, (saved && saved.moves) || []);
+  }
+  window.claude?.hot?.snapshot?.(snapshot);
+  window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
