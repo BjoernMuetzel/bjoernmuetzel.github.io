@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Triomera</title>
-<meta name="description" content="Triomera is a two-player strategy board game you play in the browser, against a friend on the same device or against the computer at easy, normal or hard level. Blue and ivory armies of rocks, papers and scissors race across an hourglass-shaped hexagonal board, jumping in chains like Chinese checkers and capturing by rock-paper-scissors. Pieces glide along their jump paths, masters stand on a gold pedestal, and a side panel tracks captures, arrivals and the move list.">
+<meta name="description" content="Triomera is a two-player strategy board game you play in the browser, against a friend on the same device or against the computer at easy, normal or hard level. Blue and ivory armies of rocks, papers and scissors race across an 129-field hourglass-shaped triangular lattice, jumping in chains like Chinese checkers and capturing by rock-paper-scissors. Pieces glide along their jump paths, masters stand on a gold pedestal, and a side panel tracks captures, arrivals and the move list.">
 
 <style>
 /* Shared look: a graphite game housing (same in light and dark themes), an ivory board tray, team colours from the rulebook. */
@@ -133,6 +133,7 @@ main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:2
         <div class="row">
           <button class="btn primary" type="submit" id="new-game">Start new game</button>
           <button class="btn" type="button" id="undo">Undo</button>
+          <button class="btn" type="button" id="agree-draw" hidden>Agree draw</button>
         </div>
       </form>
     </div>
@@ -146,12 +147,12 @@ main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:2
       <details>
         <summary>How to play</summary>
         <ul>
-          <li><b>Goal:</b> get 6 pieces into your destination triangle (Blue: bottom right, Ivory: top right), or capture 10 enemy pieces.</li>
+          <li><b>Goal:</b> get 6 pieces into your destination triangle (Blue: bottom right, Ivory: top right), or capture 9 enemy pieces.</li>
           <li><b>Move:</b> step to a neighbouring empty field, or jump over an adjacent piece to the empty field beyond, and keep jumping in any direction. No field twice in one turn, and no mixing steps with jumps.</li>
           <li><b>Capture:</b> jumping an enemy piece your type beats removes it at the end of your turn. Rock beats scissors, scissors beat paper, paper beats rock. Qualifying jumps capture automatically; you need not choose a capturing move.</li>
           <li><b>Masters:</b> a capturing piece becomes a permanent master (gold pedestal) if your capture score is at least three at the end of the turn. Masters may also step two fields in a straight line over empty fields, without entering or crossing the enemy goal.</li>
           <li><b>Enemy destination:</b> you may jump through it mid-sequence but never stop in it. Your own goal is not immune to capture; pieces may leave it.</li>
-          <li><b>Draws:</b> the same position three times, or 100 turns with no capture and no new arrivals record. A player with no legal move loses.</li>
+          <li><b>Draws:</b> the same position three times (same pieces, masters, capture scores and side to move), or mutual agreement between human players. A player with no legal move loses.</li>
           <li><b>Playing here:</b> click one of your pieces, then a marked field. Hover a field to preview the jump path; crosses show what it captures. Green dots indicate moves; coral dots indicate captures.</li>
         </ul>
       </details>
@@ -208,12 +209,12 @@ main{gap:22px;grid-template-columns:minmax(0,1.85fr) minmax(270px,.9fr)}
  *
  * ---------------------------------------------------------------------------
  * Board
- *   146 fields on a triangular lattice, 13 rows, shaped like an hourglass.
+ *   129 fields on a triangular lattice, 11 rows, shaped like an hourglass.
  *   Row r has its first field at half-column `left(r)` and fields every two
  *   half-columns, so each field is addressed by (row, x) with x in half-units.
  *   Neighbours: (r, x±2) and (r±1, x±1).
  *
- * Rules implemented (Triomera rulebook, playtest edition 2)
+ * Rules implemented (Triomera rulebook, 129-field edition)
  *   - Move: one step to an adjacent empty field, or a jumping sequence over
  *     adjacent occupied fields onto the empty field beyond; no field may be
  *     visited twice in one sequence (the start field included).
@@ -227,9 +228,8 @@ main{gap:22px;grid-template-columns:minmax(0,1.85fr) minmax(270px,.9fr)}
  *   - The opponent's destination may be crossed only mid-jump; no move may
  *     end there (and a master's two-field step may not pass through it).
  *   - Win: 6 own pieces in your destination at the end of your turn, or
- *     10 captures. A player with no legal move loses.
- *   - Draw: threefold repetition (handled by the game controller) or 100
- *     consecutive turns without a capture or a new arrivals record.
+ *     9 captures. A player with no legal move loses.
+ *   - Draw: threefold repetition or mutual agreement (handled by the controller).
  * ---------------------------------------------------------------------------
  */
 function createTriomeraEngine() {
@@ -237,9 +237,8 @@ function createTriomeraEngine() {
 
   // ===== Rule constants ======================================================
   const ARRIVALS_TO_WIN = 6;
-  const CAPTURES_TO_WIN = 10;
+  const CAPTURES_TO_WIN = 9;
   const EXEMPT_CAPTURES = 2;        // first captures per player that never promote
-  const NO_PROGRESS_LIMIT = 100;    // turns without capture / new arrival record
 
   const BLUE = 0, RED = 1;
   const ROCK = 0, PAPER = 1, SCISSORS = 2;
@@ -248,7 +247,7 @@ function createTriomeraEngine() {
   const beats = (a, b) => b === (a + 2) % 3;
 
   // ===== Board geometry ======================================================
-  const HALF = 6;                   // rows above (and below) the narrow middle row
+  const HALF = 5;                   // rows above (and below) the narrow middle row
   const TOP_ROW = 14;               // fields in the top and bottom rows
   const ROWS = 2 * HALF + 1;
   const ZONE = { NEUTRAL: 0, BLUE_START: 1, RED_START: 2, BLUE_GOAL: 3, RED_GOAL: 4 };
@@ -269,11 +268,11 @@ function createTriomeraEngine() {
       if (r >= ROWS - 5 && k < r - (ROWS - 6)) zone = ZONE.RED_START;
       if (r >= ROWS - 5 && k >= len - (r - (ROWS - 6))) zone = ZONE.BLUE_GOAL;
       idByRX.set(r * 64 + left + 2 * k, cells.length);
-      // Human-readable name: row letter A..M (top to bottom), field number from the left.
+      // Human-readable name: row letter A..K (top to bottom), field number from the left.
       cells.push({ r, x: left + 2 * k, zone, name: String.fromCharCode(65 + r) + (k + 1) });
     }
   }
-  const NC = cells.length;                              // 146
+  const NC = cells.length;                              // 129
   const idOf = (r, x) => (idByRX.has(r * 64 + x) ? idByRX.get(r * 64 + x) : -1);
 
   /** nb[i*6+d] = neighbour of field i in direction d, or -1. */
@@ -325,10 +324,8 @@ function createTriomeraEngine() {
   const S_MASTER = S_ALIVE + NP;    // [NP]  1 once promoted
   const S_SCORE = S_MASTER + NP;    // [2]   captures made by each colour
   const S_ARRIVED = S_SCORE + 2;    // [2]   own pieces currently in own destination
-  const S_RECORD = S_ARRIVED + 2;   // [2]   best simultaneous arrivals so far
-  const S_SIDE = S_RECORD + 2;      //       colour to move
-  const S_QUIET = S_SIDE + 1;       //       turns since the last progress
-  const S_PLY = S_QUIET + 1;        //       turns played
+  const S_SIDE = S_ARRIVED + 2;     //       colour to move
+  const S_PLY = S_SIDE + 1;         //       turns played
   const STATE_LEN = S_PLY + 1;
 
   function newGame() {
@@ -421,9 +418,6 @@ function createTriomeraEngine() {
       s[S_SCORE + c] += mv.nCaptures;
       if (s[S_SCORE + c] > EXEMPT_CAPTURES) s[S_MASTER + p] = 1;
     }
-    let progress = mv.nCaptures > 0;
-    if (s[S_ARRIVED + c] > s[S_RECORD + c]) { s[S_RECORD + c] = s[S_ARRIVED + c]; progress = true; }
-    s[S_QUIET] = progress ? 0 : s[S_QUIET] + 1;
     s[S_SIDE] = 1 - c; s[S_PLY]++;
     return s;
   }
@@ -434,9 +428,16 @@ function createTriomeraEngine() {
     return s[S_ARRIVED + c] >= ARRIVALS_TO_WIN || s[S_SCORE + c] >= CAPTURES_TO_WIN ? c : -1;
   }
   const winReason = (s, c) => (s[S_ARRIVED + c] >= ARRIVALS_TO_WIN ? 'arrival' : 'capture');
-  const isQuietDraw = s => s[S_QUIET] >= NO_PROGRESS_LIMIT;
-  /** Identity of a position for the repetition rule. */
-  const positionKey = s => s.join(',');
+  /** Repetition: only visible piece colour, type, master status, scores and side.
+   *  Same-type pieces are interchangeable; turn counters do not matter. */
+  function positionKey(s) {
+    let key = '';
+    for (let i = 0; i < NC; i++) {
+      const p = s[i];
+      key += String.fromCharCode(p < 0 ? 65 : 66 + colourOf(p)*6 + pieceType[p]*2 + s[S_MASTER+p]);
+    }
+    return key + ':' + s[S_SIDE] + ':' + s[S_SCORE] + ':' + s[S_SCORE+1];
+  }
 
   // ===== Evaluation ===========================================================
   // Score from the side to move's point of view. Weights come from the
@@ -498,6 +499,18 @@ function createTriomeraEngine() {
   const timeUp = () => { if ((++nodes & 1023) === 0 && Date.now() > deadline) aborted = true; return aborted; };
   const byOrder = (a, b) => b.order - a.order;
 
+  // Count repeated positions along the actual game history and search branch.
+  let repetition = new Map();
+  function scoreChild(t, ply, search) {
+    if (winnerAfterMove(t) >= 0) return WIN - ply;
+    const k = positionKey(t), n = repetition.get(k) || 0;
+    if (n >= 2) return 0;
+    repetition.set(k, n + 1);
+    const v = -search();
+    if (n) repetition.set(k, n); else repetition.delete(k);
+    return v;
+  }
+
   function quiescence(s, alpha, beta, ply, depthLeft) {
     if (timeUp()) return 0;
     const stand = evaluate(s);
@@ -506,14 +519,13 @@ function createTriomeraEngine() {
     const moves = generateMoves(s, true).sort(byOrder);
     for (const m of moves) {
       const t = applyMove(s, m);
-      const v = winnerAfterMove(t) >= 0 ? WIN - ply : -quiescence(t, -beta, -alpha, ply + 1, depthLeft - 1);
+      const v = scoreChild(t, ply, () => quiescence(t, -beta, -alpha, ply + 1, depthLeft - 1));
       if (v > alpha) { alpha = v; if (alpha >= beta) break; }
     }
     return alpha;
   }
 
   function negamax(s, depth, alpha, beta, ply, qDepth) {
-    if (isQuietDraw(s)) return 0;
     if (depth <= 0) return quiescence(s, alpha, beta, ply, qDepth);
     if (timeUp()) return 0;
     const moves = generateMoves(s).sort(byOrder);
@@ -521,7 +533,7 @@ function createTriomeraEngine() {
     let best = -2 * WIN;
     for (const m of moves) {
       const t = applyMove(s, m);
-      const v = winnerAfterMove(t) >= 0 ? WIN - ply : -negamax(t, depth - 1, -beta, -alpha, ply + 1, qDepth);
+      const v = scoreChild(t, ply, () => negamax(t, depth - 1, -beta, -alpha, ply + 1, qDepth));
       if (v > best) best = v;
       if (v > alpha) { alpha = v; if (alpha >= beta) break; }
     }
@@ -534,7 +546,10 @@ function createTriomeraEngine() {
    * those within `noise` of the best; the noiseless level deepens iteratively
    * and keeps the deepest search that finished in time.
    */
-  function chooseMove(s, levelName = 'normal', random = Math.random) {
+  function chooseMove(s, levelName = 'normal', random = Math.random, history = []) {
+    repetition = new Map(history);
+    const initialKey = positionKey(s);
+    if (!repetition.has(initialKey)) repetition.set(initialKey, 1);
     const L = LEVELS[levelName] || LEVELS.normal;
     let moves = generateMoves(s).sort(byOrder);
     if (!moves.length) return null;
@@ -550,7 +565,7 @@ function createTriomeraEngine() {
         // With noise we need every move's exact score; without it, moves that
         // cannot beat the best so far are cut short and only bounded above.
         const lowerBound = L.noise > 0 ? -2 * WIN : alpha;
-        const v = -negamax(t, depth - 1, -2 * WIN, -lowerBound, 1, L.quiescence);
+        const v = scoreChild(t, 0, () => negamax(t, depth - 1, -2 * WIN, -lowerBound, 1, L.quiescence));
         if (aborted) break;
         scored.push({ m, v });
         if (v > alpha) { alpha = v; best = m; }
@@ -572,10 +587,10 @@ function createTriomeraEngine() {
   // ===== Public interface =====================================================
   return {
     BLUE, RED, ROCK, PAPER, SCISSORS, TYPE_LETTERS, ZONE, ARRIVALS_TO_WIN, CAPTURES_TO_WIN,
-    EXEMPT_CAPTURES, NO_PROGRESS_LIMIT, ROWS, NC, NP, cells, pieceType, colourOf, beats, LEVELS,
+    EXEMPT_CAPTURES, ROWS, NC, NP, cells, pieceType, colourOf, beats, LEVELS,
     S: { BOARD: S_BOARD, POS: S_POS, ALIVE: S_ALIVE, MASTER: S_MASTER, SCORE: S_SCORE,
-         ARRIVED: S_ARRIVED, SIDE: S_SIDE, QUIET: S_QUIET, PLY: S_PLY },
-    newGame, generateMoves, applyMove, winnerAfterMove, winReason, isQuietDraw, positionKey,
+         ARRIVED: S_ARRIVED, SIDE: S_SIDE, PLY: S_PLY },
+    newGame, generateMoves, applyMove, winnerAfterMove, winReason, positionKey,
     evaluate, chooseMove,
   };
 }
@@ -604,13 +619,13 @@ function createTriomeraEngine() {
   const TEAM = [{ name: 'Blue', colour: '#315b91', light: '#7597c9', label: '#b9d4f5', top: '#6489ba', side: '#132b50', edge: '#142d52' },
                 { name: 'Ivory', colour: '#e5cfaa', light: '#fff3d7', label: '#f5e0ba', top: '#fff4da', side: '#b8a27d', edge: '#847050' }];
   const TYPE_NAMES = ['rock', 'paper', 'scissors'];
-  const STORAGE_KEY = 'triomera.v1';
+  const STORAGE_KEY = 'triomera.v2.129';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const HOP_MS = reducedMotion ? 0 : 170;
 
   // ===== Drawing geometry =====================================================
   const HU = 26, RH = 45, MX = 38, MY = 56, PIECE_R = 18;
-  const VIEW_W = 2 * MX + 26 * HU, VIEW_H = MY + 12 * RH + 48;
+  const VIEW_W = 2 * MX + 26 * HU, VIEW_H = MY + (E.ROWS - 1) * RH + 48;
   const cx = i => MX + E.cells[i].x * HU;
   const cy = i => MY + E.cells[i].r * RH;
 
@@ -623,6 +638,7 @@ function createTriomeraEngine() {
     legal: [],           // legal moves (with paths) for the side to move
     over: null,          // { winner: colour | -1, text }
     selected: -1,        // selected piece id, or -1
+    agreedDraw: false,   // only in local two-player mode
     busy: false,         // animating or waiting for the computer
   };
   const now = () => game.states[game.states.length - 1];
@@ -665,9 +681,9 @@ function createTriomeraEngine() {
     gradient('ivoryHole', [['0%','#a18c69'],['100%','#f5e4c4']], '0%','0%','0%','100%');
     // The six sides of the tray trace the hourglass lattice. The offset gives
     // all perimeter fields a full rim and room for their pieces.
-    const midY = MY + 6*RH, bottomY = MY + 12*RH;
+    const midY = MY + ((E.ROWS - 1)/2)*RH, bottomY = MY + (E.ROWS - 1)*RH;
     const left = MX-29, right = VIEW_W-MX+29;
-    const shape = `${left},${MY-28} ${right},${MY-28} ${right-6*HU},${midY} ${right},${bottomY+26} ${left},${bottomY+26} ${left+6*HU},${midY}`;
+    const shape = `${left},${MY-28} ${right},${MY-28} ${right-((E.ROWS-1)/2)*HU},${midY} ${right},${bottomY+26} ${left},${bottomY+26} ${left+((E.ROWS-1)/2)*HU},${midY}`;
     svg('polygon', {points:shape, fill:'#090b0d', opacity:'.55', transform:'translate(0 9)', 'stroke-linejoin':'round', stroke:'#090b0d','stroke-width':9},board);
     svg('polygon', {points:shape, fill:'url(#woodEdge)', transform:'translate(0 5)', stroke:'#704b29','stroke-width':8,'stroke-linejoin':'round'},board);
     const clip = svg('clipPath',{id:'woodClip'},defs);
@@ -693,7 +709,7 @@ function createTriomeraEngine() {
       const t = svg('text', { class: 'zone-label', x, y, 'text-anchor': anchor, fill: colour }, board);
       t.textContent = text;
     };
-    const bottom = MY + 12 * RH + 43;
+    const bottom = MY + (E.ROWS - 1) * RH + 43;
     label('BLUE  /  START', MX, 19, 'start', TEAM[0].label);
     label('IVORY  /  GOAL', VIEW_W - MX, 19, 'end', TEAM[1].label);
     label('IVORY  /  START', MX, bottom, 'start', TEAM[1].label);
@@ -881,18 +897,22 @@ function createTriomeraEngine() {
     }
   }
 
-  function startGame(settings, replay = []) {
+  function startGame(settings, replay = [], agreedDraw = false) {
     cancelComputer();
     game.settings = { ...settings };
     game.states = [E.newGame()]; game.moves = []; game.over = null; game.selected = -1;
+    game.agreedDraw = !!agreedDraw && settings.mode === 'two';
+    recountPositions();
     // Replay a saved game, accepting only moves that are legal at each step.
     for (const saved of replay) {
       const s = now();
-      if (E.winnerAfterMove(s) >= 0 && game.moves.length) break;
+      if ((E.winnerAfterMove(s) >= 0 && game.moves.length) || game.seen.get(E.positionKey(s)) >= 3) break;
       const m = E.generateMoves(s, false, true)
         .find(x => x.piece === saved.p && x.to === saved.t && x.captures === saved.c);
       if (!m) break;
       game.moves.push(m); game.states.push(E.applyMove(s, m));
+      const key = E.positionKey(now());
+      game.seen.set(key, (game.seen.get(key) || 0) + 1);
     }
     recountPositions();
     closeChoice();
@@ -925,9 +945,9 @@ function createTriomeraEngine() {
     const w = game.moves.length ? E.winnerAfterMove(s) : -1;
     if (w >= 0) {
       game.over = { winner: w, text: E.winReason(s, w) === 'arrival'
-        ? `${TEAM[w].name} wins with six pieces home.` : `${TEAM[w].name} wins with ten captures.` };
-    } else if (E.isQuietDraw(s)) {
-      game.over = { winner: -1, text: `Draw: ${E.NO_PROGRESS_LIMIT} turns without a capture or a new arrival.` };
+        ? `${TEAM[w].name} wins with six pieces home.` : `${TEAM[w].name} wins with nine captures.` };
+    } else if (game.agreedDraw) {
+      game.over = { winner: -1, text: 'Draw by mutual agreement.' };
     } else if (game.seen.get(E.positionKey(s)) >= 3) {
       game.over = { winner: -1, text: 'Draw: the same position has occurred three times.' };
     }
@@ -942,6 +962,7 @@ function createTriomeraEngine() {
   }
 
   function undo() {
+    if (game.agreedDraw) { game.agreedDraw = false; afterTurn(); return; }
     if (!game.moves.length) return;
     cancelComputer();
     // Against the computer, step back to the last position where the human was to move.
@@ -975,8 +996,8 @@ function createTriomeraEngine() {
       const src = `${createTriomeraEngine.toString()}
         const engine = createTriomeraEngine();
         onmessage = e => {
-          const { id, state, level } = e.data;
-          const r = engine.chooseMove(Int16Array.from(state), level);
+          const { id, state, level, history } = e.data;
+          const r = engine.chooseMove(Int16Array.from(state), level, Math.random, history);
           postMessage({ id, move: r && { piece: r.move.piece, to: r.move.to, captures: r.move.captures } });
         };`;
       const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
@@ -990,9 +1011,9 @@ function createTriomeraEngine() {
     const id = ++requestId, s = now();
     game.busy = true; renderPanel();
     if (!worker) worker = makeWorker();
-    if (worker) { worker.postMessage({ id, state: Array.from(s), level: game.settings.level }); return; }
+    if (worker) { worker.postMessage({ id, state: Array.from(s), level: game.settings.level, history: Array.from(game.seen) }); return; }
     setTimeout(() => {                                     // fallback: think on the page itself
-      const r = E.chooseMove(s, game.settings.level);
+      const r = E.chooseMove(s, game.settings.level, Math.random, Array.from(game.seen));
       receiveComputerMove(id, r && { piece: r.move.piece, to: r.move.to, captures: r.move.captures });
     }, 30);
   }
@@ -1032,7 +1053,7 @@ function createTriomeraEngine() {
         `<div class="meter"><span>Masters</span><span></span><b>${masters}</b></div>`;
       el.classList.toggle('turn', !game.over && side === c);
     });
-    $('quiet').textContent = `Turn ${s[S.PLY] + 1} · ${s[S.QUIET]} of ${E.NO_PROGRESS_LIMIT} turns without progress`;
+    $('quiet').textContent = `Turn ${s[S.PLY] + 1}`;
 
     let text;
     if (game.over) text = game.over.text;
@@ -1046,7 +1067,9 @@ function createTriomeraEngine() {
     const banner = $('banner');
     banner.classList.toggle('open', !!game.over);
     banner.textContent = game.over ? `${game.over.text} Start a new game, or undo to try again.` : '';
-    $('undo').disabled = !game.moves.length;
+    $('undo').disabled = !game.moves.length && !game.agreedDraw;
+    $('agree-draw').hidden = game.settings.mode !== 'two';
+    $('agree-draw').disabled = !!game.over || game.busy;
   }
 
   function render() { renderPieces(); renderOverlay(); renderPanel(); }
@@ -1081,10 +1104,15 @@ function createTriomeraEngine() {
   form.addEventListener('change', () => writeForm(readForm()));
   form.addEventListener('submit', ev => { ev.preventDefault(); startGame(readForm()); });
   $('undo').addEventListener('click', undo);
+  $('agree-draw').addEventListener('click', () => {
+    if (game.settings.mode !== 'two' || game.over || game.busy) return;
+    if (!confirm('Do both players agree to a draw?')) return;
+    game.agreedDraw = true; game.selected = -1; closeChoice(); afterTurn();
+  });
 
   // ===== Saving ==============================================================
   // The game is stored as its list of moves and replayed on load.
-  const snapshot = () => ({ settings: game.settings,
+  const snapshot = () => ({ settings: game.settings, agreedDraw: game.agreedDraw,
     moves: game.moves.map(m => ({ p: m.piece, t: m.to, c: m.captures })) });
   function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot())); } catch (e) { /* storage unavailable */ } }
   function loadSaved() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { return null; } }
@@ -1097,7 +1125,7 @@ function createTriomeraEngine() {
     const settings = { mode: 'ai', level: 'normal', human: E.BLUE, ...(saved && saved.settings) };
     if (!E.LEVELS[settings.level]) settings.level = 'normal';
     writeForm(settings);
-    startGame(settings, (saved && saved.moves) || []);
+    startGame(settings, (saved && saved.moves) || [], saved && saved.agreedDraw);
   }
   window.claude?.hot?.snapshot?.(snapshot);
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
