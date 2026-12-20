@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Triomera</title>
-<meta name="description" content="Triomera is a two-player strategy board game you play in the browser, against a friend on the same device or against the computer at easy, normal or hard level. Blue and ivory armies of rocks, papers and scissors race across an 129-field hourglass-shaped triangular lattice, jumping in chains like Chinese checkers and capturing by rock-paper-scissors. Pieces glide along their jump paths, masters stand on a gold pedestal, and a side panel tracks captures, arrivals and the move list.">
+<meta name="description" content="Triomera is a two-player strategy board game you play in the browser, against a friend on the same device or against the computer at easy, normal or hard level. Blue and ivory armies of cubes (rocks), balls (papers) and cones (scissors) race across an 129-field hourglass-shaped triangular lattice, jumping in chains like Chinese checkers and capturing by rock-paper-scissors. Pieces glide along their jump paths, masters stand on a gold pedestal, and a side panel tracks captures, arrivals and the move list.">
 
 <style>
 /* Shared look: a graphite game housing (same in light and dark themes), an ivory board tray, team colours from the rulebook. */
@@ -69,7 +69,7 @@ main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:2
   <section id="stage" aria-label="Game board">
     <div id="status" role="status" aria-live="polite"><span class="chip"></span><span id="status-text">Loading…</span></div>
     <div id="tray"><svg id="board" viewBox="0 0 736 640" role="img" aria-label="Triomera board"></svg></div>
-    <div class="piece-key" aria-label="Piece key"><span><i class="key-rock"></i> Rock</span><span><i class="key-paper"></i> Paper</span><span><i class="key-cone"></i> Scissors</span><span><i class="key-master"></i> Master</span></div>
+    <div class="piece-key" aria-label="Piece key"><span><i class="key-rock"></i> Rock</span><span><i class="key-paper"></i> Paper (ball)</span><span><i class="key-cone"></i> Scissors</span><span><i class="key-master"></i> Master</span></div>
     <div id="choice" role="group" aria-label="Choose which jump to make"></div>
     <div id="banner" role="alert"></div>
   </section>
@@ -193,7 +193,7 @@ main{gap:22px;grid-template-columns:minmax(0,1.85fr) minmax(270px,.9fr)}
 .piece-key{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;font-size:12px;color:#c9c1af;padding:13px 6px 0;letter-spacing:.015em}
 .piece-key span{display:flex;align-items:center;gap:7px}.piece-key i{display:inline-block;width:12px;height:12px;background:#c4cbd0}
 .piece-key .key-rock{border-radius:2px;background:linear-gradient(145deg,#e5e8e6,#7f8d94)}
-.piece-key .key-paper{height:13px;border-bottom:3px solid #7f8d94;background:#d2d8db}
+.piece-key .key-paper{border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0%,#d2d8db 36%,#7f8d94 82%,#59656d 100%)}
 .piece-key .key-cone{clip-path:polygon(50% 0,100% 100%,0 100%);background:linear-gradient(90deg,#7f8d94,#e5e8e6,#7f8d94)}
 .piece-key .key-master{height:7px;border-radius:50%;background:linear-gradient(90deg,#a16c2b,#f3d58b,#a16c2b)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
@@ -670,6 +670,10 @@ function createTriomeraEngine() {
       gradient(`front${c}`, [['0%',t.top],['30%',t.colour],['100%',t.side]], '0%','0%','75%','100%');
       gradient(`top${c}`, [['0%',t.light],['100%',t.top]]);
       gradient(`side${c}`, [['0%',t.colour],['100%',t.side]]);
+      // A spherical paper piece represents paper wrapping the rock.
+      const ball = svg('radialGradient', {id:`ball${c}`,cx:'32%',cy:'25%',r:'77%',fx:'28%',fy:'21%'},defs);
+      [['0%',t.light],['30%',t.top],['57%',t.colour],['88%',t.side],['100%',t.edge]]
+        .forEach(([offset, colour]) => svg('stop',{offset,'stop-color':colour},ball));
       gradient(`cone${c}`, [['0%',t.side],['25%',t.light],['46%',t.colour],['78%',t.side],['100%',t.edge]], '0%','0%','100%','0%');
     });
     gradient('goldSide', [['0%','#77501d'],['24%','#d8a951'],['48%','#f3d58b'],['75%','#ae7625'],['100%','#69451c']], '0%','0%','100%','0%');
@@ -742,15 +746,8 @@ function createTriomeraEngine() {
         face('M -14 -9 L -5 -18 L 15 -14 L 6 -5 Z',`url(#top${c})`);
         svg('path',{d:'M -13 -8 L 5 -4 L 5 12',fill:'none',stroke:t.light,opacity:.46,'stroke-width':.75},body);
       } else if(E.pieceType[p]===1) {
-        // Upright square sheet: no backward tilt, with a slim visible edge
-        // and a low, centered supporting foot.
-        face('M -15 6 L 15 6 L 15 12 L -15 12 Z',`url(#front${c})`);
-        face('M 15 6 L 18 2 L 18 8 L 15 12 Z',`url(#side${c})`);
-        face('M -15 6 L -12 2 L 18 2 L 15 6 Z',`url(#top${c})`);
-        face('M 12 -19 L 15 -22 L 15 3 L 12 6 Z',`url(#side${c})`);
-        face('M -12 -19 L 12 -19 L 12 6 L -12 6 Z',`url(#front${c})`);
-        face('M -12 -19 L -9 -22 L 15 -22 L 12 -19 Z',`url(#top${c})`);
-        svg('path',{d:'M -11 5 L -11 -18 L 11 -18',fill:'none',stroke:t.light,'stroke-width':.85,opacity:.65},body);
+        // Paper (wrapping): a smooth solid sphere, clearly unlike the cube and cone.
+        svg('circle',{cx:0,cy:-3,r:16.5,fill:`url(#ball${c})`,stroke:t.edge,'stroke-width':.95},body);
       } else {
         // Pointed scissors: an axisymmetric cone with an elliptical foot.
         face('M 0 -24 Q 1 -24 2 -21 L 15 7 A 15 7 0 1 1 -15 7 L -2 -21 Q -1 -24 0 -24 Z',`url(#cone${c})`);
