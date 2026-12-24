@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chladni figures</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="modes.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main class="lab">
+  <header><p class="eyebrow">SPECTRAL GEOMETRY</p><h1>Chladni figures</h1><p class="intro">Explore the nodal sets and vibration modes of planar domains.</p></header>
+  <section class="views" aria-label="Plate visualizations">
+    <figure><figcaption id="left-title">Displacement and nodal lines</figcaption><div class="map-stack"><canvas id="map" width="600" height="600" aria-label="Color map of normalized displacement with fixed nodal contours"></canvas><canvas id="map-lines" width="1200" height="1200" aria-hidden="true"></canvas></div></figure>
+    <figure><figcaption>Three-dimensional displacement</figcaption><canvas id="wave" width="720" height="720" tabindex="0" aria-label="Three-dimensional standing wave. Drag or use arrow keys to rotate; press Home to reset." aria-describedby="orbit-help"></canvas><div class="orbit-tools"><span id="orbit-help">Drag to rotate · dashed outline: resting plate</span><button id="reset-view" type="button">Reset view</button></div></figure>
+  </section>
+  <div class="legend"><span>−1</span><div class="gradient" id="gradient"></div><span>+1</span></div>
+  <p class="legend-text" id="legend-text">Blue: negative extreme · Green: zero displacement · Red: positive extreme · Black: nodal lines</p>
+  <section class="controls" aria-label="Simulation controls">
+    <label>Plate geometry<select id="shape"><option value="circle">Circle</option><option value="3">Equilateral triangle</option><option value="square" selected>Square</option><option value="5">Regular pentagon</option><option value="6">Regular hexagon</option><option value="8">Regular octagon</option><option value="12">Regular dodecagon</option><option value="annulus">Annulus</option><option value="L">L-shaped domain</option></select></label>
+    <label>Vibration mode <output id="mode-value">5 / 10</output><input type="range" id="mode" min="1" max="10" value="5"></label>
+    <label>Amplitude <output id="amp-value">1.00</output><input type="range" id="amp" min="0" max="1.8" step="0.05" value="1"></label>
+    <label>Animation speed <output id="speed-value">1.00×</output><input type="range" id="speed" min="0" max="1" step="0.05" value="1"></label>
+    <label>Nodal line thickness <output id="width-value">0.9</output><input type="range" id="width" min="0.5" max="3" step="0.1" value="0.9"></label>
+    <label>Vibration phase <output id="phase-value">0°</output><input type="range" id="phase" min="0" max="360" value="0"></label>
+  </section>
+  <div class="buttons"><button id="play" class="primary">▶ Animate</button><button id="reset">Reset</button><label class="palette-control">Color palette <select id="palette"><option value="spectrum" selected>Spectrum</option><option value="diverging">Red–white–blue</option></select></label><label class="check"><input id="animate-colors" type="checkbox" checked> Animate colors</label><label class="check"><input id="sand" type="checkbox"> Sand pattern only</label><label class="check"><input id="mesh" type="checkbox" checked> Surface mesh</label><button id="export-map">Export left view (PNG)</button><button id="export-wave">Export wave (PNG)</button></div>
+  <section class="metrics" aria-label="Mode information"><div><span>Laplacian eigenvalue λ</span><strong id="eigenvalue">—</strong></div><div><span>Relative plate frequency</span><strong id="frequency">—</strong></div><p id="status" role="status">Loading eigenmodes…</p></section>
+  <details><summary>Mathematical model</summary><p>The modes are the first 10 nonconstant eigenvectors of a cell-centered, no-flux graph Laplacian on a 49 × 49 grid. This approximates the Neumann Laplacian on the selected domain. Colors show displacement relative to the selected amplitude (the middle color when amplitude is zero). Uncheck Animate colors to display the static normalized spatial eigenfunction φ instead. Sand mode always shows the stationary nodal lines. For the simplified biharmonic model, the angular frequency is proportional to the Laplacian eigenvalue. Frequencies shown are ratios to the first nonconstant mode of the same domain; the animation uses illustrative timing, not physical seconds. Actual free-edge elastic plates require different boundary conditions. Degenerate modes may have other independent patterns; the basis within a repeated eigenspace is not unique.</p></details>
+</main>
+</body>
+</html>
