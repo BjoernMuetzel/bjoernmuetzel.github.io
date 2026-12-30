@@ -11,6 +11,11 @@
 :root{color-scheme:dark;--bg:#1c1e22;--panel:#26292f;--line:#3a3e46;--ink:#f1f0ec;--muted:#a9adb5;--tray:#f4f2ec;--blue:#245b99;--red:#ba3c3c;--focus:#ffffff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;overflow-x:clip}
+@media (min-width: 1000px) {
+    body {
+        zoom: 1.15;
+    }
+}
 button,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
